@@ -323,6 +323,8 @@ function toast(msg: string): void {
 
 // ---------- init ----------
 
+window.addEventListener("visium:models-changed", () => void loadModels());
+
 initChatView(messagesEl, permZone, formZone, {
   onBusyChange: (b) => {
     document.body.classList.toggle("is-busy", b);

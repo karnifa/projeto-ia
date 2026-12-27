@@ -66,6 +66,7 @@ export async function renderProvidersPanel(body: HTMLElement, toast: Toast): Pro
             (r.provider.discovered ? ", descobertos" : "") +
             ")",
         );
+        window.dispatchEvent(new Event("visium:models-changed"));
         void renderProvidersPanel(body, toast);
       })
       .catch((err) => toast(err instanceof Error ? err.message : String(err)));
@@ -122,6 +123,7 @@ export async function renderProvidersPanel(body: HTMLElement, toast: Toast): Pro
         void apiSend("POST", `/api/providers/${encodeURIComponent(p.id)}/activate`)
           .then(() => {
             toast(`provider ativo: ${p.id}`);
+            window.dispatchEvent(new Event("visium:models-changed"));
             void renderProvidersPanel(body, toast);
           })
           .catch((err) => toast(err instanceof Error ? err.message : String(err)));

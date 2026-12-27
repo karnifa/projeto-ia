@@ -267,9 +267,14 @@ p { margin: 0; }
   font-size: var(--visium-text-lg);
   font-weight: 600;
   flex: 1;
+  min-width: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .status-chip {
+  flex: none;
   padding: 2px var(--visium-space-3);
   border: 1px solid var(--visium-border-strong);
   border-radius: var(--visium-radius-pill);
@@ -434,6 +439,9 @@ p { margin: 0; }
 
   .sidebar-toggle { display: inline-flex; }
   .sidebar-close { display: inline-flex; margin-left: auto; }
+
+  .main-header { padding: 0 var(--visium-space-3); gap: var(--visium-space-2); }
+  .model-select { max-width: 150px; }
 }
 
 /* ============================================================
@@ -444,6 +452,8 @@ p { margin: 0; }
 /* ---------- seletor de modelo ---------- */
 .model-select {
   max-width: 220px;
+  min-width: 0;
+  flex-shrink: 1;
   padding: var(--visium-space-1) var(--visium-space-3);
   background: var(--visium-surface-2);
   color: var(--visium-text);
@@ -493,19 +503,24 @@ p { margin: 0; }
 .session-del:hover { color: var(--visium-danger); background: var(--visium-surface); }
 
 /* ---------- mensagens ---------- */
-.messages { display: flex; flex-direction: column; }
+/* coluna central de 860px; user alinha a bolha à direita da coluna */
+.messages {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
 
 .message {
   display: flex;
   flex-direction: column;
   gap: var(--visium-space-2);
   margin-bottom: var(--visium-space-5);
+  width: 100%;
   max-width: 860px;
 }
 .message--user {
-  align-self: flex-end;
+  align-self: center;
   align-items: flex-end;
-  max-width: min(860px, 80%);
 }
 .message--user .message-body {
   background: var(--visium-surface-2);
