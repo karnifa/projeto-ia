@@ -28,6 +28,7 @@ export function listArtifacts(): ArtifactInfo[] {
 
 export function readArtifact(name: string): { content: string } | null {
   const safe = basename(name); // trava de traversal: só o nome base
+  if (!safe.toLowerCase().endsWith(".html")) return null; // review F10: só HTML
   const file = join(artifactsDir(), safe);
   if (!existsSync(file)) return null;
   return { content: readFileSync(file, "utf8") };

@@ -3,7 +3,7 @@
 // faz match e extrai params; controllers orquestram; services têm regra.
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AppContext } from "../lib/context.ts";
-import { sendJson, fail } from "../lib/http.ts";
+import { sendJson, fail, BodyParseError } from "../lib/http.ts";
 import * as sessions from "../controllers/sessions.ts";
 import * as chat from "../controllers/chat.ts";
 import * as engineData from "../controllers/engine-data.ts";
@@ -112,8 +112,12 @@ export async function handleApi(
         res.end();
         return true;
       }
-      const upstream = /engine|HTTP \d|-> \d|ECONNREFUSED|fetch failed|timeout/i.test(msg);
-      fail(res, upstream ? 502 : 500, msg);
+      if (err instanceof BodyParseError) {
+        fail(res, 400, msg);
+      } else {
+        const upstream = /engine|HTTP \d|-> \d|ECONNREFUSED|fetch failed|timeout/i.test(msg);
+        fail(res, upstream ? 502 : 500, msg);
+      }
     }
     return true;
   }

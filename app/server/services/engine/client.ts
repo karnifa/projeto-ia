@@ -19,7 +19,13 @@ export async function engineRequest<T>(
     headers["content-type"] = "application/json";
     payload = JSON.stringify(body);
   }
-  const res = await fetch(`${auth.url}${path}`, { method, headers, body: payload });
+  const res = await fetch(`${auth.url}${path}`, {
+    method,
+    headers,
+    body: payload,
+    // review F10: motor travado não pode deixar request pendurado para sempre
+    signal: AbortSignal.timeout(30_000),
+  });
   const text = await res.text();
   if (!res.ok) {
     throw new Error(`engine ${method} ${path} -> ${res.status}: ${text.slice(0, 300)}`);

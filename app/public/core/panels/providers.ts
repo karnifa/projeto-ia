@@ -18,10 +18,16 @@ interface ProvidersResponse {
 export type Toast = (msg: string) => void;
 
 /** Re-sona o painel até o pool de modelos re-materializar no motor
- *  (janela de ~20-35s após reload do config — QA F9). */
+ *  (janela de ~20-35s após reload do config — QA F9). Review F10: não
+ *  repinta se o usuário está digitando no formulário de cadastro. */
 async function repollProviders(body: HTMLElement, toast: Toast, tries = 5): Promise<void> {
   for (let i = 0; i < tries; i++) {
     await new Promise((r) => setTimeout(r, 8000));
+    const form = body.querySelector(".provider-form");
+    const dirty = form
+      ? [...form.querySelectorAll("input")].some((inp) => (inp as HTMLInputElement).value.trim() !== "")
+      : false;
+    if (dirty) continue; // usuário digitando — tenta de novo no próximo tick
     await renderProvidersPanel(body, toast, true);
     if (body.querySelectorAll(".provider-model-chip").length > 0) return;
   }

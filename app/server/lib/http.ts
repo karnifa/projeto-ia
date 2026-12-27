@@ -23,6 +23,14 @@ export function fail(res: ServerResponse, status: number, error: string): void {
   sendJson(res, status, { ok: false, error });
 }
 
+/** Review F10: JSON inválido é erro do cliente (400), não do servidor. */
+export class BodyParseError extends Error {
+  constructor() {
+    super("body JSON invalido");
+    this.name = "BodyParseError";
+  }
+}
+
 export async function readBody<T>(req: IncomingMessage, limitBytes = 2_000_000): Promise<T | null> {
   const chunks: Buffer[] = [];
   let size = 0;
@@ -35,5 +43,9 @@ export async function readBody<T>(req: IncomingMessage, limitBytes = 2_000_000):
   if (chunks.length === 0) return null;
   const raw = Buffer.concat(chunks).toString("utf8");
   if (raw.trim() === "") return null;
-  return JSON.parse(raw) as T;
+  try {
+    return JSON.parse(raw) as T;
+  } catch {
+    throw new BodyParseError();
+  }
 }
