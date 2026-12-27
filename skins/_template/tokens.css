@@ -1,0 +1,77 @@
+/* ============================================================
+   VISIUM — template de skin
+   Copie esta pasta, renomeie e ajuste SOMENTE tokens --visium-*.
+   Nenhum outro CSS do app depende disto; o shell inteiro é
+   dirigido por estes tokens (contrato A, design §8.6).
+   Guia completo: docs/03-skins.md
+   ============================================================ */
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+
+:root {
+  /* ---- superfícies (fundo → elevação) ---- */
+  --visium-bg: #0f0f23;            /* fundo do app */
+  --visium-surface: #15152b;       /* superfícies recuadas (código, blocos) */
+  --visium-surface-2: #1e1c35;     /* superfícies elevadas (bubbles, chips) */
+  --visium-card: #16162a;          /* cards de painel/permissão */
+
+  /* ---- texto ---- */
+  --visium-text: #e2e8f0;          /* principal (4.5:1+ sobre bg) */
+  --visium-text-muted: #94a3b8;    /* secundário */
+  --visium-text-dim: #64748b;      /* terciário/placeholder */
+
+  /* ---- acentos ---- */
+  --visium-accent: #a78bfa;        /* identidade: marca, links, focus */
+  --visium-accent-2: #22d3ee;      /* interações: hover de acento */
+  --visium-on-accent: #0f0f23;     /* texto sobre accent */
+  --visium-ring: #a78bfa;          /* anel de focus visível */
+
+  /* ---- estados ---- */
+  --visium-success: #34d399;
+  --visium-warning: #fbbf24;
+  --visium-danger: #fb7185;
+  --visium-on-danger: #0f0f23;
+
+  /* ---- bordas ---- */
+  --visium-border: #27273b;        /* sutil */
+  --visium-border-strong: #3b3b5c; /* marcada (cards, botões) */
+
+  /* ---- raios ---- */
+  --visium-radius-sm: 8px;
+  --visium-radius-md: 12px;
+  --visium-radius-lg: 18px;
+  --visium-radius-pill: 999px;
+
+  /* ---- sombras ---- */
+  --visium-shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --visium-shadow-md: 0 6px 16px rgb(0 0 0 / 0.45);
+  --visium-shadow-lg: 0 16px 40px rgb(0 0 0 / 0.55);
+  --visium-glow: 0 0 18px rgb(167 139 250 / 0.16); /* brilho do ativo */
+
+  /* ---- tipografia ---- */
+  --visium-font-ui: "Space Grotesk", system-ui, sans-serif;
+  --visium-font-mono: "JetBrains Mono", ui-monospace, "Cascadia Mono", monospace;
+  --visium-text-sm: 0.8125rem;
+  --visium-text-base: 0.9375rem;
+  --visium-text-lg: 1.125rem;
+  --visium-text-xl: 1.5rem;
+
+  /* ---- espaçamentos ---- */
+  --visium-space-1: 4px;
+  --visium-space-2: 8px;
+  --visium-space-3: 12px;
+  --visium-space-4: 16px;
+  --visium-space-5: 24px;
+  --visium-space-6: 32px;
+
+  /* ---- layout ---- */
+  --visium-sidebar-w: 288px;
+  --visium-header-h: 60px;
+
+  /* ---- efeitos ---- */
+  --visium-bg-texture: radial-gradient(1100px 560px at 72% -12%, rgb(167 139 250 / 0.07), transparent 62%);
+  --visium-transition: 200ms cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* ---- marca ---- */
+  --visium-logo: none;             /* url() de logo opcional */
+  --visium-logo-height: 24px;
+}
