@@ -87,3 +87,37 @@ export async function setModel(ctx: AppContext, req: IncomingMessage, res: Serve
   });
   sendJson(res, 200, { ok: true });
 }
+
+export async function permissions(ctx: AppContext, _req: IncomingMessage, res: ServerResponse, params: string[]): Promise<void> {
+  const r = await ctx.engine.request<{ data?: unknown[] }>("GET", `/api/session/${params[0]}/permission`);
+  sendJson(res, 200, { ok: true, permissions: r.data ?? [] });
+}
+
+export async function replyPermission(ctx: AppContext, req: IncomingMessage, res: ServerResponse, params: string[]): Promise<void> {
+  const body = await readBody<{ decision?: string }>(req);
+  if (!body?.decision || !["once", "always", "reject"].includes(body.decision)) {
+    fail(res, 400, "decision obrigatoria (once|always|reject)");
+    return;
+  }
+  await ctx.engine.request("POST", `/api/session/${params[0]}/permission/${params[1]}/reply`, {
+    decision: body.decision,
+  });
+  sendJson(res, 200, { ok: true });
+}
+
+export async function forms(ctx: AppContext, _req: IncomingMessage, res: ServerResponse, params: string[]): Promise<void> {
+  const r = await ctx.engine.request<{ data?: unknown[] }>("GET", `/api/session/${params[0]}/form`);
+  sendJson(res, 200, { ok: true, forms: r.data ?? [] });
+}
+
+export async function replyForm(ctx: AppContext, req: IncomingMessage, res: ServerResponse, params: string[]): Promise<void> {
+  const body = await readBody<{ answer?: Record<string, unknown> }>(req);
+  if (!body?.answer) {
+    fail(res, 400, "answer obrigatorio (objeto campo→valor)");
+    return;
+  }
+  await ctx.engine.request("POST", `/api/session/${params[0]}/form/${params[1]}/reply`, {
+    answer: body.answer,
+  });
+  sendJson(res, 200, { ok: true });
+}

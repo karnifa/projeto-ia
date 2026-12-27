@@ -60,6 +60,10 @@ const routes: Route[] = [
   { method: "PATCH", pattern: /^\/api\/sessions\/([^/]+)$/, handler: sessions.rename },
   { method: "DELETE", pattern: /^\/api\/sessions\/([^/]+)$/, handler: sessions.destroy },
   { method: "POST", pattern: /^\/api\/sessions\/([^/]+)\/model$/, handler: sessions.setModel },
+  { method: "GET", pattern: /^\/api\/sessions\/([^/]+)\/permissions$/, handler: sessions.permissions },
+  { method: "POST", pattern: /^\/api\/sessions\/([^/]+)\/permissions\/([^/]+)\/reply$/, handler: sessions.replyPermission },
+  { method: "GET", pattern: /^\/api\/sessions\/([^/]+)\/forms$/, handler: sessions.forms },
+  { method: "POST", pattern: /^\/api\/sessions\/([^/]+)\/forms\/([^/]+)\/reply$/, handler: sessions.replyForm },
   // chat
   { method: "POST", pattern: /^\/api\/chat$/, handler: chat.post },
   // motor: dados

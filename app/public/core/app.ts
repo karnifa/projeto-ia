@@ -1,6 +1,38 @@
-// Visium — bootstrap do shell (F1): troca de views, status do app/motor,
-// sidebar mobile e composer básico. TS servido com transpile on-the-fly.
-// Convenção: só sintaxe apagável (sem enum/namespace/parameter properties).
+// Visium — shell do app: sidebar de conversas, composer, seletor de modelo,
+// health, SSE e troca de views. Painéis (providers/skills/mcp/agents/config)
+// ligam-se aqui nas fases F5/F6.
+import { apiGet, apiSend, connectEvents } from "./api.ts";
+import { applySkin, closeArtifact } from "./cards.ts";
+import { initChatView, loadSession, handleEvent, currentSession, appendUserMessage } from "./chat-view.ts";
+
+interface SessionSummary {
+  id: string;
+  title: string;
+  updated: number;
+}
+
+interface ModelInfo {
+  id: string;
+  providerID: string;
+  name?: string;
+}
+
+interface ModelDefault {
+  id?: string;
+  providerID?: string;
+}
+
+const state: {
+  sessions: SessionSummary[];
+  currentId: string | null;
+  models: ModelInfo[];
+  defaultModel: ModelDefault | null;
+} = {
+  sessions: [],
+  currentId: null,
+  models: [],
+  defaultModel: null,
+};
 
 function qs<T extends HTMLElement>(sel: string): T | null {
   return document.querySelector(sel) as T | null;
@@ -9,6 +41,185 @@ function qs<T extends HTMLElement>(sel: string): T | null {
 function qsa(sel: string): HTMLElement[] {
   return Array.from(document.querySelectorAll(sel));
 }
+
+const messagesEl = qs("#messages") as HTMLElement;
+const permZone = qs("#perm-zone") as HTMLElement;
+const formZone = qs("#form-zone") as HTMLElement;
+const sessionList = qs("#session-list") as HTMLElement;
+const modelSelect = qs<HTMLSelectElement>("#model-select") as HTMLSelectElement;
+const input = qs<HTMLTextAreaElement>("#composer-input") as HTMLTextAreaElement;
+const statusChip = qs("#engine-status") as HTMLElement;
+const chatTitle = qs("#chat-title") as HTMLElement;
+
+// ---------- conversas ----------
+
+async function loadSessions(): Promise<void> {
+  try {
+    const r = await apiGet<{ sessions: SessionSummary[] }>("/api/sessions");
+    state.sessions = r.sessions ?? [];
+  } catch {
+    state.sessions = [];
+  }
+  renderSessionList();
+}
+
+function renderSessionList(): void {
+  sessionList.innerHTML = "";
+  if (state.sessions.length === 0) {
+    const hint = document.createElement("p");
+    hint.className = "empty-hint";
+    hint.textContent = "Nenhuma conversa ainda. Crie a primeira.";
+    sessionList.appendChild(hint);
+    return;
+  }
+  for (const s of state.sessions) {
+    const item = document.createElement("div");
+    item.className = "session-item" + (s.id === state.currentId ? " is-active" : "");
+    const title = document.createElement("span");
+    title.className = "session-title";
+    title.textContent = s.title;
+    title.title = s.title;
+    const del = document.createElement("button");
+    del.className = "session-del";
+    del.type = "button";
+    del.setAttribute("aria-label", "Apagar conversa");
+    del.textContent = "×";
+    del.addEventListener("click", (e) => {
+      e.stopPropagation();
+      void deleteSession(s.id);
+    });
+    item.appendChild(title);
+    item.appendChild(del);
+    item.addEventListener("click", () => void openSession(s.id));
+    sessionList.appendChild(item);
+  }
+}
+
+async function openSession(id: string): Promise<void> {
+  state.currentId = id;
+  renderSessionList();
+  const s = state.sessions.find((x) => x.id === id);
+  chatTitle.textContent = s?.title ?? "Conversa";
+  await loadSession(id);
+  input.focus();
+}
+
+async function newSession(): Promise<void> {
+  try {
+    const r = await apiSend<{ session: SessionSummary }>("POST", "/api/sessions");
+    state.sessions.unshift(r.session);
+    await openSession(r.session.id);
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err));
+  }
+}
+
+async function deleteSession(id: string): Promise<void> {
+  try {
+    await apiSend("DELETE", `/api/sessions/${id}`);
+  } catch {
+    // seguiu adiante mesmo assim
+  }
+  state.sessions = state.sessions.filter((s) => s.id !== id);
+  if (state.currentId === id) {
+    state.currentId = null;
+    if (state.sessions.length > 0) {
+      const first = state.sessions[0];
+      if (first) await openSession(first.id);
+    } else {
+      messagesEl.innerHTML = "";
+      chatTitle.textContent = "Visium";
+    }
+  }
+  renderSessionList();
+}
+
+// ---------- modelos ----------
+
+async function loadModels(): Promise<void> {
+  try {
+    const r = await apiGet<{ models: ModelInfo[]; default: ModelDefault | null }>("/api/models");
+    state.models = r.models ?? [];
+    state.defaultModel = r.default;
+  } catch {
+    state.models = [];
+  }
+  renderModelSelect();
+}
+
+function renderModelSelect(): void {
+  modelSelect.innerHTML = "";
+  const byProvider = new Map<string, ModelInfo[]>();
+  for (const m of state.models) {
+    const arr = byProvider.get(m.providerID) ?? [];
+    arr.push(m);
+    byProvider.set(m.providerID, arr);
+  }
+  for (const [pid, list] of byProvider) {
+    const og = document.createElement("optgroup");
+    og.label = pid;
+    for (const m of list) {
+      const opt = document.createElement("option");
+      opt.value = `${m.providerID}/${m.id}`;
+      opt.textContent = m.name ?? m.id;
+      og.appendChild(opt);
+    }
+    modelSelect.appendChild(og);
+  }
+  const d = state.defaultModel;
+  if (d?.id && d.providerID) modelSelect.value = `${d.providerID}/${d.id}`;
+}
+
+modelSelect.addEventListener("change", () => {
+  const v = modelSelect.value;
+  const idx = v.indexOf("/");
+  if (idx < 0) return;
+  const providerID = v.slice(0, idx);
+  const id = v.slice(idx + 1);
+  const sid = currentSession();
+  if (sid) {
+    void apiSend("POST", `/api/sessions/${sid}/model`, { id, providerID }).catch(() => undefined);
+  }
+});
+
+// ---------- composer ----------
+
+async function sendMessage(): Promise<void> {
+  const text = input.value.trim();
+  if (!text) return;
+  input.value = "";
+  input.style.height = "auto";
+  appendUserMessage(text);
+  try {
+    const r = await apiSend<{ sessionId: string }>("POST", "/api/chat", {
+      sessionId: state.currentId,
+      text,
+    });
+    if (r.sessionId !== state.currentId) {
+      state.currentId = r.sessionId;
+      await loadSessions();
+      renderSessionList();
+    }
+  } catch (err) {
+    toast(err instanceof Error ? err.message : String(err));
+  }
+}
+
+input.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    void sendMessage();
+  }
+});
+
+input.addEventListener("input", () => {
+  input.style.height = "auto";
+  input.style.height = `${Math.min(input.scrollHeight, 200)}px`;
+});
+
+qs("#composer-send")?.addEventListener("click", () => void sendMessage());
+
+// ---------- views / sidebar / artefatos ----------
 
 const LABELS: Record<string, string> = {
   chat: "Conversas",
@@ -19,74 +230,27 @@ const LABELS: Record<string, string> = {
   config: "Config",
 };
 
-// ---------- views ----------
-
 function showView(name: string): void {
   const chatView = qs("#view-chat");
   const panelView = qs("#view-panel");
   if (!chatView || !panelView) return;
-
   for (const btn of qsa("[data-view]")) {
     const active = btn.getAttribute("data-view") === name;
     btn.classList.toggle("is-active", active);
     if (active) btn.setAttribute("aria-current", "page");
     else btn.removeAttribute("aria-current");
   }
-
   if (name === "chat") {
     chatView.hidden = false;
     panelView.hidden = true;
-    const title = qs("#chat-title");
-    if (title) title.textContent = "Visium";
+    chatTitle.textContent = "Visium";
   } else {
     chatView.hidden = true;
     panelView.hidden = false;
     const title = qs("#panel-title");
     if (title) title.textContent = LABELS[name] ?? name;
   }
-  closeSidebar();
-}
-
-// ---------- sidebar (mobile) ----------
-
-function toggleSidebar(): void {
-  document.body.classList.toggle("sidebar-open");
-}
-
-function closeSidebar(): void {
   document.body.classList.remove("sidebar-open");
-}
-
-// ---------- status app/motor ----------
-
-interface HealthPayload {
-  ok: boolean;
-  skin?: string;
-  engine?: { managed: boolean; url: string | null };
-}
-
-async function refreshHealth(): Promise<void> {
-  const chip = qs("#engine-status");
-  const boot = qs("#boot-status");
-  try {
-    const res = await fetch("/api/health");
-    const data = (await res.json()) as HealthPayload;
-    if (chip) chip.textContent = data.engine?.managed ? "motor: gerenciado" : "motor: sem gestão (F2)";
-    if (boot) boot.textContent = data.ok ? `app ok · skin ${data.skin ?? "?"}` : "app sem resposta";
-  } catch {
-    if (chip) chip.textContent = "app offline";
-    if (boot) boot.textContent = "app offline";
-  }
-}
-
-// ---------- init ----------
-
-const input = qs<HTMLTextAreaElement>("#composer-input");
-if (input) {
-  input.addEventListener("input", () => {
-    input.style.height = "auto";
-    input.style.height = `${Math.min(input.scrollHeight, 200)}px`;
-  });
 }
 
 for (const btn of qsa("[data-view]")) {
@@ -95,14 +259,75 @@ for (const btn of qsa("[data-view]")) {
 for (const btn of qsa("[data-goto]")) {
   btn.addEventListener("click", () => showView(btn.getAttribute("data-goto") ?? "chat"));
 }
-
-qs("#sidebar-toggle")?.addEventListener("click", toggleSidebar);
-qs("#sidebar-close")?.addEventListener("click", closeSidebar);
-
+qs("#sidebar-toggle")?.addEventListener("click", () => document.body.classList.toggle("sidebar-open"));
+qs("#sidebar-close")?.addEventListener("click", () => document.body.classList.remove("sidebar-open"));
 qs("#new-session")?.addEventListener("click", () => {
   showView("chat");
-  input?.focus();
+  void newSession();
+});
+qs("#artifact-close")?.addEventListener("click", closeArtifact);
+
+// ---------- health ----------
+
+async function refreshHealth(): Promise<void> {
+  try {
+    const r = await apiGet<{ engine: { state: string; managed: boolean } }>("/api/health");
+    statusChip.textContent = `motor: ${r.engine.state}`;
+    statusChip.dataset.state = r.engine.state;
+  } catch {
+    statusChip.textContent = "app offline";
+    statusChip.dataset.state = "offline";
+  }
+}
+
+// ---------- toast ----------
+
+function toast(msg: string): void {
+  const t = document.createElement("div");
+  t.className = "toast";
+  t.setAttribute("role", "status");
+  t.textContent = msg;
+  document.body.appendChild(t);
+  setTimeout(() => t.remove(), 4500);
+}
+
+// ---------- init ----------
+
+initChatView(messagesEl, permZone, formZone, {
+  onBusyChange: (b) => {
+    document.body.classList.toggle("is-busy", b);
+  },
+  onSessionRenamed: (id, title) => {
+    const s = state.sessions.find((x) => x.id === id);
+    if (s) {
+      s.title = title;
+      renderSessionList();
+      if (id === state.currentId) chatTitle.textContent = title;
+    }
+  },
+  onSessionCreated: () => {
+    void loadSessions();
+  },
 });
 
-refreshHealth();
-window.setInterval(refreshHealth, 15_000);
+connectEvents((evt) => handleEvent(evt));
+
+async function init(): Promise<void> {
+  await Promise.all([loadSessions(), loadModels()]);
+  await applySkin();
+  refreshHealth();
+  window.setInterval(refreshHealth, 15_000);
+  try {
+    const cfg = await apiGet<{ visium: { lastSessionId: string | null } }>("/api/config");
+    const last = cfg.visium.lastSessionId;
+    if (last && state.sessions.some((s) => s.id === last)) await openSession(last);
+    else if (state.sessions.length > 0) {
+      const first = state.sessions[0];
+      if (first) await openSession(first.id);
+    }
+  } catch {
+    // sem última conversa: sidebar limpa
+  }
+}
+
+void init();

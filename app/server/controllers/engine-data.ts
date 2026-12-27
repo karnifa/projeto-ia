@@ -8,9 +8,9 @@ import { sendJson, readBody, fail } from "../lib/http.ts";
 export async function models(ctx: AppContext, _req: IncomingMessage, res: ServerResponse): Promise<void> {
   const [m, d] = await Promise.all([
     ctx.engine.request<{ data?: Array<{ id: string; providerID: string; name?: string }> }>("GET", "/api/model"),
-    ctx.engine.request<{ data?: { id?: string } }>("GET", "/api/model/default"),
+    ctx.engine.request<{ data?: { id?: string; providerID?: string } }>("GET", "/api/model/default"),
   ]);
-  sendJson(res, 200, { ok: true, models: m.data ?? [], default: d.data?.id ?? null });
+  sendJson(res, 200, { ok: true, models: m.data ?? [], default: d.data ?? null });
 }
 
 export async function skills(ctx: AppContext, _req: IncomingMessage, res: ServerResponse): Promise<void> {
