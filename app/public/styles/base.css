@@ -734,3 +734,182 @@ body.is-busy .status-chip { border-color: var(--visium-accent); }
   box-shadow: var(--visium-shadow-lg);
   font-size: var(--visium-text-sm);
 }
+
+/* ============================================================
+   F5/F6 — painéis (providers, skills, mcps, agents, config)
+   ============================================================ */
+
+.panel-body { display: flex; flex-direction: column; gap: var(--visium-space-4); }
+.panel-note {
+  font-size: var(--visium-text-sm);
+  color: var(--visium-text-muted);
+  margin: 0;
+}
+.panel-error {
+  padding: var(--visium-space-3) var(--visium-space-4);
+  border: 1px solid var(--visium-danger);
+  border-radius: var(--visium-radius-md);
+  color: var(--visium-danger);
+  font-size: var(--visium-text-sm);
+}
+
+/* formulário de cadastro (provider/MCP) */
+.provider-form {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: var(--visium-space-3);
+  padding: var(--visium-space-4);
+  background: var(--visium-card);
+  border: 1px solid var(--visium-border);
+  border-radius: var(--visium-radius-md);
+}
+.provider-form .form-row input,
+.provider-form select {
+  width: 100%;
+  padding: var(--visium-space-2) var(--visium-space-3);
+  background: var(--visium-surface-2);
+  border: 1px solid var(--visium-border);
+  border-radius: var(--visium-radius-sm);
+  color: var(--visium-text);
+  font: inherit;
+  font-size: var(--visium-text-sm);
+}
+.provider-form .form-row input:focus-visible,
+.provider-form select:focus-visible {
+  outline: 2px solid var(--visium-ring);
+  outline-offset: 1px;
+  border-color: var(--visium-accent);
+}
+.provider-form button { grid-column: 1 / -1; justify-self: start; }
+
+/* botões de painel */
+.panel-btn {
+  padding: var(--visium-space-2) var(--visium-space-4);
+  background: var(--visium-surface-2);
+  border: 1px solid var(--visium-border-strong);
+  border-radius: var(--visium-radius-sm);
+  color: var(--visium-text);
+  font: inherit;
+  font-size: var(--visium-text-sm);
+  cursor: pointer;
+  transition: border-color var(--visium-transition), background var(--visium-transition), color var(--visium-transition);
+}
+.panel-btn:hover { border-color: var(--visium-accent); color: var(--visium-accent); }
+.panel-btn:disabled { opacity: 0.5; cursor: default; }
+.panel-btn--small { padding: var(--visium-space-1) var(--visium-space-3); }
+.provider-card > .panel-btn,
+.panel-card > .panel-btn { align-self: flex-start; }
+
+/* listas + cards */
+.panel-list,
+.provider-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--visium-space-3);
+}
+.panel-card,
+.provider-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--visium-space-2);
+  padding: var(--visium-space-4);
+  background: var(--visium-card);
+  border: 1px solid var(--visium-border);
+  border-radius: var(--visium-radius-md);
+  transition: border-color var(--visium-transition);
+}
+.provider-card.is-active { border-color: var(--visium-accent); box-shadow: var(--visium-glow); }
+.panel-card-head {
+  display: flex;
+  align-items: center;
+  gap: var(--visium-space-2);
+  flex-wrap: wrap;
+}
+.panel-card-name { font-weight: 600; }
+.provider-name { font-weight: 600; }
+.panel-card-desc {
+  margin: 0;
+  font-size: var(--visium-text-sm);
+  color: var(--visium-text-muted);
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.panel-card-meta,
+.provider-meta {
+  font-family: var(--visium-font-mono);
+  font-size: var(--visium-text-sm);
+  color: var(--visium-text-dim);
+  word-break: break-all;
+}
+.panel-card-actions { display: flex; gap: var(--visium-space-2); flex-wrap: wrap; }
+
+/* badges */
+.provider-badge {
+  padding: 1px var(--visium-space-3);
+  border: 1px solid var(--visium-border-strong);
+  border-radius: var(--visium-radius-pill);
+  font-size: var(--visium-text-sm);
+  color: var(--visium-text-muted);
+  text-transform: lowercase;
+}
+.provider-badge.is-ws { border-color: var(--visium-success); color: var(--visium-success); }
+.provider-badge.mcp-badge[data-status="connected"] { border-color: var(--visium-success); color: var(--visium-success); }
+.provider-badge.mcp-badge[data-status="disabled"],
+.provider-badge.mcp-badge[data-status="disconnected"] { border-color: var(--visium-warning); color: var(--visium-warning); }
+.provider-badge.mcp-badge[data-status="error"],
+.provider-badge.mcp-badge[data-status="failed"] { border-color: var(--visium-danger); color: var(--visium-danger); }
+.provider-badge.mcp-badge[data-status="ready"] { border-color: var(--visium-success); color: var(--visium-success); }
+.provider-badge.mcp-badge[data-status="starting"] { border-color: var(--visium-warning); color: var(--visium-warning); }
+
+/* chips de modelos do provider */
+.provider-models { display: flex; flex-wrap: wrap; gap: var(--visium-space-1); }
+.provider-model-chip {
+  padding: 1px var(--visium-space-2);
+  background: var(--visium-surface-2);
+  border-radius: var(--visium-radius-sm);
+  font-family: var(--visium-font-mono);
+  font-size: var(--visium-text-sm);
+  color: var(--visium-text-muted);
+}
+
+/* switch auto-aprovar */
+.switch-row {
+  display: flex;
+  gap: var(--visium-space-3);
+  align-items: flex-start;
+  cursor: pointer;
+  font-size: var(--visium-text-sm);
+  color: var(--visium-text-muted);
+}
+.switch-row input[type="checkbox"] {
+  appearance: none;
+  flex: none;
+  width: 40px;
+  height: 22px;
+  margin-top: 2px;
+  border-radius: var(--visium-radius-pill);
+  background: var(--visium-surface-2);
+  border: 1px solid var(--visium-border-strong);
+  cursor: pointer;
+  position: relative;
+  transition: background var(--visium-transition), border-color var(--visium-transition);
+}
+.switch-row input[type="checkbox"]::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--visium-text-muted);
+  transition: transform var(--visium-transition), background var(--visium-transition);
+}
+.switch-row input[type="checkbox"]:checked { background: var(--visium-accent); border-color: var(--visium-accent); }
+.switch-row input[type="checkbox"]:checked::after { transform: translateX(18px); background: var(--visium-on-accent); }
+.switch-row input[type="checkbox"]:focus-visible { outline: 2px solid var(--visium-ring); outline-offset: 2px; }
+
+/* linha de skin */
+.skin-row { display: flex; flex-direction: column; gap: var(--visium-space-2); align-items: flex-start; }

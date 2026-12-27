@@ -69,6 +69,7 @@ const routes: Route[] = [
   // motor: dados
   { method: "GET", pattern: /^\/api\/models$/, handler: engineData.models },
   { method: "GET", pattern: /^\/api\/skills$/, handler: engineData.skills },
+  { method: "POST", pattern: /^\/api\/skills\/([^/]+)\/toggle$/, handler: engineData.skillToggle },
   { method: "GET", pattern: /^\/api\/mcp-servers$/, handler: engineData.mcpList },
   { method: "PUT", pattern: /^\/api\/mcp-servers\/([^/]+)$/, handler: engineData.mcpAdd },
   { method: "DELETE", pattern: /^\/api\/mcp-servers\/([^/]+)$/, handler: engineData.mcpRemove },

@@ -4,6 +4,7 @@
 import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AppContext } from "../lib/context.ts";
 import { sendJson, readBody, fail } from "../lib/http.ts";
+import { isWorkspaceSkill, toggleSkill } from "../services/skills/skills.ts";
 
 export async function models(ctx: AppContext, _req: IncomingMessage, res: ServerResponse): Promise<void> {
   const [m, d] = await Promise.all([
@@ -15,13 +16,35 @@ export async function models(ctx: AppContext, _req: IncomingMessage, res: Server
 
 export async function skills(ctx: AppContext, _req: IncomingMessage, res: ServerResponse): Promise<void> {
   const r = await ctx.engine.request<{ data?: Array<Record<string, unknown>> }>("GET", "/api/skill");
-  const list = (r.data ?? []).map((s) => ({
-    id: s.id,
-    name: s.name,
-    description: s.description,
-    path: s.path,
-  }));
+  const list = (r.data ?? []).map((s) => {
+    const path = (s.path as string) ?? "";
+    const ws = isWorkspaceSkill(path);
+    return {
+      id: s.id,
+      name: s.name,
+      description: s.description,
+      path,
+      source: ws ? "workspace" : "global",
+      toggleable: ws,
+    };
+  });
   sendJson(res, 200, { ok: true, skills: list });
+}
+
+/** Toggle de skill drop-in: { enabled } move a pasta + reload do motor. */
+export async function skillToggle(
+  ctx: AppContext,
+  req: IncomingMessage,
+  res: ServerResponse,
+  params: string[],
+): Promise<void> {
+  const body = await readBody<{ enabled?: boolean }>(req);
+  if (typeof body?.enabled !== "boolean") {
+    fail(res, 400, "enabled obrigatorio (boolean)");
+    return;
+  }
+  const r = await toggleSkill(ctx.engine, params[0], body.enabled);
+  sendJson(res, 200, { ok: true, ...r });
 }
 
 export async function mcpList(ctx: AppContext, _req: IncomingMessage, res: ServerResponse): Promise<void> {

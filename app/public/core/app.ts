@@ -4,6 +4,11 @@
 import { apiGet, apiSend, connectEvents } from "./api.ts";
 import { applySkin, closeArtifact } from "./cards.ts";
 import { initChatView, loadSession, handleEvent, currentSession, appendUserMessage } from "./chat-view.ts";
+import { renderProvidersPanel } from "./panels/providers.ts";
+import { renderSkillsPanel } from "./panels/skills.ts";
+import { renderMcpsPanel } from "./panels/mcps.ts";
+import { renderAgentsPanel } from "./panels/agents.ts";
+import { renderConfigPanel } from "./panels/config.ts";
 
 interface SessionSummary {
   id: string;
@@ -249,8 +254,33 @@ function showView(name: string): void {
     panelView.hidden = false;
     const title = qs("#panel-title");
     if (title) title.textContent = LABELS[name] ?? name;
+    renderPanel(name);
   }
   document.body.classList.remove("sidebar-open");
+}
+
+function renderPanel(name: string): void {
+  const body = qs("#panel-body");
+  if (!body) return;
+  switch (name) {
+    case "providers":
+      void renderProvidersPanel(body, toast);
+      break;
+    case "skills":
+      void renderSkillsPanel(body, toast);
+      break;
+    case "mcps":
+      void renderMcpsPanel(body, toast);
+      break;
+    case "agents":
+      void renderAgentsPanel(body);
+      break;
+    case "config":
+      void renderConfigPanel(body, toast);
+      break;
+    default:
+      body.innerHTML = "";
+  }
 }
 
 for (const btn of qsa("[data-view]")) {
