@@ -380,7 +380,7 @@ de skin com `ui-ux-pro-max` — o contrato §8.6 é o que importa agora.
 5. Shapes exatos dos eventos SSE para detecção de artefatos e rendering.
 6. Mecanismo de escrita de config do motor (resultado de 8.5c).
 7. Versão do `@opencode/client` a pinar; validar Bun vs Node no Windows.
-8. Estados de vazio/erro/onboarding (sem provider →引导 para Providers) e copy
+8. Estados de vazio/erro/onboarding (sem provider → guia para Providers) e copy
    pt-BR.
 9. Estratégia de testes (services contra motor real; fixtures p/ parser de cercas).
 10. Decisões já delegadas pelo revisor: botão de parar/interrupt, troca de skin
