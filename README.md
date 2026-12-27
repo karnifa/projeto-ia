@@ -76,9 +76,12 @@ visium/
 5. **Perguntas** → quando o modelo usa a tool `question`, um card com as
    opções (radio + resposta livre) aparece acima do composer; responda e o
    turno continua.
-6. **ⓘ no header** → stats da conversa: pedidos, tempo de geração, TTFT,
-   tokens (do uso cumulativo do motor), tok/s ao vivo no header, e skills
-   usadas (total + da chamada atual).
+6. **Strip no header** (sempre visível) → pedidos, tempo e tokens da
+   conversa; durante o turno mostra **tokens ao vivo + tok/s** (rate real,
+   calibrado por step — spec do footer do TUI). Clique → detalhes (TTFT,
+   entrada/cache, skills totais + da chamada atual). Cada mensagem encerra
+   com footer próprio: `agente · modelo · duração · tok/s · tokens` + skills.
+   A tool `question` mostra card com opções **e** o Q&A fica no transcript.
 7. **Skills** → solte `workspace/.opencode/skills/<nome>/SKILL.md` → aparece
    na lista (toggle = mover/desmover pasta).
 8. **Config** → auto-aprovar tudo, trocar skin, ver o motor.

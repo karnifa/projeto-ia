@@ -10,9 +10,15 @@ interface EngineMessage {
   type: string;
   text?: string;
   content?: Array<Record<string, unknown>>;
-  time?: { created?: number; completed?: number; firstToken?: number };
+  time?: { created?: number; completed?: number; firstToken?: number; streamed?: number };
   tokens?: { input?: number; output?: number; reasoning?: number; cache?: { read?: number } };
   payload?: { skills?: Array<{ id?: string }> };
+  /** assistant: */
+  agent?: string;
+  model?: { id?: string };
+  /** type "skill" (motor 2.5.0 — comprovado ao vivo): */
+  skill?: string;
+  name?: string;
 }
 
 interface PermissionRequest {
@@ -26,12 +32,28 @@ interface PermissionRequest {
 interface StreamBuf {
   bodyEl: HTMLElement;
   activityEl: HTMLElement;
+  footerEl: HTMLElement;
   reasoningBox: HTMLElement;
   reasoningBody: HTMLElement;
   text: string;
   reasoning: string;
   dirty: boolean;
   lastTool?: string;
+}
+
+/** Metadados por mensagem assistant ao vivo (footer + tps, spec do TUI
+ *  footer.rs): um step por entrada; tps = Σ(out+reasoning) ÷ Σ(streamed−firstToken). */
+interface MsgStepMeta {
+  firstTokenAt?: number;
+  endedAt?: number;
+  output: number;
+  reasoning: number;
+}
+interface MsgMeta {
+  started: number;
+  agent?: string;
+  model?: string;
+  steps: MsgStepMeta[];
 }
 
 export interface ChatViewHooks {
@@ -65,6 +87,15 @@ let turnBase = { output: 0, reasoning: 0 };
 let turnChars = 0;
 let turnT0 = 0;
 const turnSkills = new Set<string>();
+
+// F11: ao vivo — contagem/rate e footer por mensagem
+const msgMeta = new Map<string, MsgMeta>();
+/** chars→tokens do step atual (o motor só reporta usage no fim do step —
+ *  captura SSE 2.5.0). Calibrado por step concluído (EWMA); default 3.4. */
+let charPerTok = 3.4;
+let stepChars = 0;
+let stepFirstTokenAt = 0;
+let lastLiveTotal = 0;
 
 /** Skills: tool lê/roda …skills/<nome>/SKILL.md → skill em uso. */
 const SKILL_RE = /[\\/]skills[\\/]([^\\/]+)[\\/]SKILL\.md/i;
@@ -147,6 +178,12 @@ export function bindSession(id: string): void {
   currentSessionId = id;
   streams.clear();
   chips.clear();
+  // sessão preguiçosa recém-nascida: zera o dado da sessão anterior senão o
+  // strip mistura stats velhas com a célula ao vivo do turno novo
+  sessionMsgs = [];
+  usage = null;
+  turnBase = { output: 0, reasoning: 0 };
+  msgMeta.clear();
 }
 
 /** Canvas vazio (Nova conversa lazy — a sessão nasce na 1ª mensagem,
@@ -168,9 +205,14 @@ export async function loadSession(sessionId: string): Promise<void> {
   currentSessionId = sessionId;
   streams.clear();
   chips.clear();
+  msgMeta.clear();
   usage = null;
   turnChars = 0;
   turnT0 = 0;
+  stepChars = 0;
+  stepFirstTokenAt = 0;
+  lastLiveTotal = 0;
+  charPerTok = 3.4;
   turnSkills.clear();
   if (!messagesEl) return;
   messagesEl.innerHTML = "";
@@ -188,10 +230,37 @@ export async function loadSession(sessionId: string): Promise<void> {
     hint.textContent = "Conversa nova. Mande a primeira mensagem.";
     messagesEl.appendChild(hint);
   }
-  // motor devolve mensagens mais-recentes-primeiro → cronológico
+  // motor devolve mensagens mais-recentes-primeiro → cronológico.
+  // Acumulação por turno (spec TUI footer.rs): user reinicia; cada assistant
+  // soma um step; tps = Σ(out+reasoning) ÷ Σ(streamed−firstToken); duração =
+  // prompt → completed da mensagem.
+  let turnSteps: MsgStepMeta[] = [];
+  let lastUserCreated: number | undefined;
+  let turnSkillNames: string[] = [];
   for (const m of [...msgs].reverse()) {
-    if (m.type === "user") appendUserMessage(m.text ?? "");
-    else if (m.type === "assistant") appendAssistantMessage(m);
+    if (m.type === "user") {
+      turnSteps = [];
+      turnSkillNames = (m.payload?.skills ?? []).map((s) => s.id).filter((x): x is string => !!x);
+      lastUserCreated = m.time?.created;
+      appendUserMessage(m.text ?? "");
+    } else if (m.type === "skill") {
+      const name = m.name ?? m.skill ?? "";
+      if (name && !turnSkillNames.includes(name)) turnSkillNames.push(name);
+      appendSkillNotice(m);
+    } else if (m.type === "assistant") {
+      turnSteps.push({
+        firstTokenAt: m.time?.firstToken,
+        endedAt: m.time?.streamed ?? m.time?.completed,
+        output: m.tokens?.output ?? 0,
+        reasoning: m.tokens?.reasoning ?? 0,
+      });
+      const durMs = m.time?.completed && lastUserCreated ? Math.max(0, m.time.completed - lastUserCreated) : 0;
+      appendAssistantMessage(m, {
+        tps: turnTps(turnSteps, lastUserCreated),
+        durMs,
+        skills: turnSkillNames,
+      });
+    }
   }
   scrollBottom();
   void refreshPermissions(sessionId);
@@ -208,10 +277,18 @@ export function appendUserMessage(text: string): void {
   messagesEl.appendChild(wrap);
 }
 
-function appendAssistantMessage(m: EngineMessage): void {
+/** Footer de um turno do histórico: tps/duração acumulados + skills do turno. */
+interface TurnFootCtx {
+  tps: number | null;
+  durMs: number;
+  skills: string[];
+}
+
+function appendAssistantMessage(m: EngineMessage, foot: TurnFootCtx): void {
   if (!messagesEl) return;
   const wrap = el("div", "message message--visium");
   messagesEl.appendChild(wrap);
+  let msgTok = 0;
   for (const part of m.content ?? []) {
     const type = part.type as string | undefined;
     if (type === "reasoning") {
@@ -244,9 +321,76 @@ function appendAssistantMessage(m: EngineMessage): void {
         schip.dataset.status = status;
         schip.textContent = `skill: ${sk}`;
         wrap.appendChild(schip);
+        if (!foot.skills.includes(sk)) foot.skills.push(sk);
+      }
+      // question respondido: Q&A no transcript (spec TUI question.rs —
+      // state.metadata.answers: [[respostaPorPergunta]])
+      if (name === "question") {
+        const meta = (state.metadata ?? {}) as { answers?: unknown };
+        const answers = Array.isArray(meta.answers) ? (meta.answers as Array<Array<string>>) : [];
+        if (answers.length > 0) {
+          const questions = (((input.questions ?? []) as Array<{ question?: string }>) ?? [])
+            .map((q) => q.question ?? "")
+            .filter((q) => q !== "");
+          const block = el("div", "qa-block");
+          const title = el("div", "qa-title");
+          title.textContent = "Perguntas";
+          block.appendChild(title);
+          questions.forEach((q, i) => {
+            const ans = (answers[i] ?? []).filter(Boolean).join(", ") || "(sem resposta)";
+            const row = el("div", "qa-row");
+            const qq = el("div", "qa-q");
+            qq.textContent = q;
+            const aa = el("div", "qa-a");
+            aa.textContent = ans;
+            row.appendChild(qq);
+            row.appendChild(aa);
+            block.appendChild(row);
+          });
+          wrap.appendChild(block);
+        }
       }
     }
   }
+  // footer (spec TUI footer.rs): agent · model · duração · tok/s · tokens
+  msgTok = m.tokens ? (m.tokens.output ?? 0) + (m.tokens.reasoning ?? 0) : 0;
+  if (msgTok > 0 || foot.durMs > 0 || foot.tps !== null) {
+    const items: string[] = [];
+    if (m.agent) items.push(titlecase(m.agent));
+    if (m.model?.id) items.push(m.model.id);
+    if (foot.durMs > 0) items.push(`${(foot.durMs / 1000).toFixed(1)}s`);
+    if (foot.tps !== null) items.push(`${foot.tps.toFixed(1)} tok/s`);
+    if (msgTok > 0) items.push(`${msgTok.toLocaleString("pt-BR")} tok`);
+    const footEl = el("div", "msg-foot");
+    const line = el("span");
+    line.textContent = items.join(" · ");
+    footEl.appendChild(line);
+    for (const sk of foot.skills) {
+      const schip = el("span", "tool-chip skill-chip");
+      schip.dataset.status = "done";
+      schip.textContent = `skill: ${sk}`;
+      footEl.appendChild(schip);
+    }
+    wrap.appendChild(footEl);
+  }
+}
+
+/** Aviso inline de skill no transcript (spec TUI skill.rs: `→ Skill <nome>`;
+ *  mensagem type "skill" do stream — comprovado ao vivo via /api/skill+activate). */
+function appendSkillNotice(m: EngineMessage): void {
+  if (!messagesEl) return;
+  const row = el("div", "msg-skill-notice");
+  const icon = el("span", "msg-skill-icon");
+  icon.textContent = "→";
+  const txt = el("span");
+  txt.textContent = `Skill ${m.name ?? m.skill ?? ""}`;
+  row.appendChild(icon);
+  row.appendChild(txt);
+  messagesEl.appendChild(row);
+}
+
+function titlecase(s: string): string {
+  return s.charAt(0).toUpperCase() + s.slice(1);
 }
 
 function ensureStream(mid: string): StreamBuf {
@@ -262,13 +406,17 @@ function ensureStream(mid: string): StreamBuf {
   reasoningBox.appendChild(reasoningBody);
   const activityEl = el("div", "msg-activity");
   const bodyEl = el("div", "message-body");
+  const footerEl = el("div", "msg-foot");
+  footerEl.hidden = true;
   wrap.appendChild(reasoningBox);
   wrap.appendChild(activityEl);
   wrap.appendChild(bodyEl);
+  wrap.appendChild(footerEl);
   messagesEl?.appendChild(wrap);
   const s: StreamBuf = {
     bodyEl,
     activityEl,
+    footerEl,
     reasoningBox,
     reasoningBody,
     text: "",
@@ -276,6 +424,8 @@ function ensureStream(mid: string): StreamBuf {
     dirty: false,
   };
   streams.set(mid, s);
+  // skills já sinalizadas no turno (anexo/inbox antes do 1º evento de texto)
+  for (const sk of turnSkills) addSkillChip(s, sk);
   scrollBottom();
   return s;
 }
@@ -353,9 +503,13 @@ export function handleEvent(evt: BridgeEvent): void {
   switch (evt.type) {
     case "session.execution.started":
       setBusy(true);
-      // novo turno: baseline de uso + relógio + skills zeram
+      // novo turno: baseline de uso + relógio + skills + footers zeram
       turnT0 = Date.now();
       turnChars = 0;
+      stepChars = 0;
+      stepFirstTokenAt = 0;
+      lastLiveTotal = 0;
+      msgMeta.clear();
       turnSkills.clear();
       turnBase = usage ? { output: usage.output, reasoning: usage.reasoning } : { output: 0, reasoning: 0 };
       break;
@@ -380,6 +534,7 @@ export function handleEvent(evt: BridgeEvent): void {
       const s = ensureStream(mid);
       s.text += (d.delta as string) ?? "";
       turnChars += ((d.delta as string) ?? "").length;
+      stepChars += ((d.delta as string) ?? "").length;
       scheduleRender(s);
       break;
     }
@@ -397,6 +552,10 @@ export function handleEvent(evt: BridgeEvent): void {
     case "session.reasoning.delta": {
       const s = ensureStream(mid);
       s.reasoning += (d.delta as string) ?? "";
+      // texto de reasoning também gera tokens — conta na estimativa ao vivo
+      // (antes só text.delta contava: subcontava ~44% em turnos com raciocínio)
+      turnChars += ((d.delta as string) ?? "").length;
+      stepChars += ((d.delta as string) ?? "").length;
       s.reasoningBox.hidden = false;
       s.reasoningBody.textContent = s.reasoning;
       scrollBottom();
@@ -426,17 +585,52 @@ export function handleEvent(evt: BridgeEvent): void {
       try {
         const args = JSON.parse(argsText) as { path?: string; file?: string };
         const sk = skillFromPath(String(args.path ?? args.file ?? ""));
-        if (sk && !s.activityEl.querySelector(`[data-skill="${CSS.escape(sk)}"]`)) {
-          turnSkills.add(sk);
-          const schip = el("span", "tool-chip skill-chip");
-          schip.dataset.status = "running";
-          schip.dataset.skill = sk;
-          schip.textContent = `skill: ${sk}`;
-          s.activityEl.appendChild(schip);
-        }
+        if (sk) addSkillChip(s, sk);
       } catch {
         // args não-JSON — ignorado
       }
+      break;
+    }
+    // ---- steps (footer + rate ao vivo; spec TUI footer.rs) ----
+    case "session.step.started":
+      msgMeta.set(mid, {
+        started: Date.now(),
+        agent: (d.agent as string) ?? undefined,
+        model: ((d.model as { id?: string } | undefined)?.id) ?? undefined,
+        steps: [{}],
+      });
+      stepChars = 0;
+      stepFirstTokenAt = 0;
+      break;
+    case "session.step.first-token": {
+      const m = msgMeta.get(mid);
+      const st = m?.steps[0];
+      if (st && st.firstTokenAt === undefined) st.firstTokenAt = Date.now();
+      stepFirstTokenAt = Date.now();
+      break;
+    }
+    case "session.step.ended": {
+      const m = msgMeta.get(mid);
+      const tk = (d.tokens ?? {}) as { output?: number; reasoning?: number };
+      if (m) {
+        let st = m.steps[m.steps.length - 1];
+        if (!st) {
+          m.steps.push({});
+          st = m.steps[m.steps.length - 1]!;
+        }
+        st.endedAt = Date.now();
+        if (st.firstTokenAt === undefined) st.firstTokenAt = m.started;
+        st.output = tk.output ?? 0;
+        st.reasoning = tk.reasoning ?? 0;
+      }
+      // calibra chars→tokens deste step (o motor só reporta usage no fim)
+      const stepTok = (tk.output ?? 0) + (tk.reasoning ?? 0);
+      if (stepChars > 80 && stepTok > 20) {
+        const r = stepChars / stepTok;
+        charPerTok = Math.min(6, Math.max(1.8, charPerTok * 0.5 + r * 0.5));
+      }
+      stepFirstTokenAt = 0; // step fechou; rate vive até o próximo first-token
+      renderMsgFooter(mid);
       break;
     }
     case "session.usage.updated": {
@@ -454,6 +648,23 @@ export function handleEvent(evt: BridgeEvent): void {
         at: Date.now(),
       };
       turnChars = 0; // chars já estão contabilizados no usage
+      stepChars = 0; // idem (a estimativa do step virou exata)
+      break;
+    }
+    // ---- skills (sinal definitivo do motor 2.5.0) ----
+    case "session.skill.activated": {
+      const name = (d.name as string) ?? (d.id as string) ?? "";
+      if (name) {
+        turnSkills.add(name);
+        const last = [...streams.values()].pop();
+        if (last) addSkillChip(last, name);
+      }
+      break;
+    }
+    case "session.inbox.enqueued": {
+      // anexo de skills no prompt (payload do item user enfileirado)
+      const item = (d.item ?? {}) as { payload?: { skills?: Array<{ id?: string }> } };
+      for (const sk of item.payload?.skills ?? []) if (sk.id) turnSkills.add(sk.id);
       break;
     }
     case "session.tool.success":
@@ -490,6 +701,62 @@ function addChip(s: StreamBuf, callId: string, name: string): void {
 function setChipStatus(callId: string, status: string): void {
   const c = chips.get(callId);
   if (c) c.dataset.status = status;
+}
+
+/** skill chip na atividade do turno (idempotente por stream). */
+function addSkillChip(s: StreamBuf, sk: string): void {
+  turnSkills.add(sk);
+  if (s.activityEl.querySelector(`[data-skill="${CSS.escape(sk)}"]`)) return;
+  const schip = el("span", "tool-chip skill-chip");
+  schip.dataset.status = "running";
+  schip.dataset.skill = sk;
+  schip.textContent = `skill: ${sk}`;
+  s.activityEl.appendChild(schip);
+}
+
+/** tps de um turno (spec TUI footer.rs `tokens_per_second`):
+ *  Σ(output+reasoning) ÷ Σ(streamed − firstToken) dos steps completos. */
+function turnTps(steps: MsgStepMeta[], fallbackStart?: number): number | null {
+  let dur = 0;
+  let out = 0;
+  for (const st of steps) {
+    const start = st.firstTokenAt ?? fallbackStart;
+    if (start === undefined || st.endedAt === undefined) continue;
+    dur += Math.max(0, st.endedAt - start);
+    out += st.output + st.reasoning;
+  }
+  if (out <= 0 || dur <= 0) return null;
+  return out / (dur / 1000);
+}
+
+/** Footer ao vivo de uma mensagem: atualizado a cada step.ended. */
+function renderMsgFooter(mid: string): void {
+  const s = streams.get(mid);
+  const m = msgMeta.get(mid);
+  if (!s || !m) return;
+  let out = 0;
+  for (const st of m.steps) out += st.output + st.reasoning;
+  if (out <= 0) return;
+  const items: string[] = [];
+  if (m.agent) items.push(titlecase(m.agent));
+  if (m.model) items.push(m.model);
+  // duração do TURNO (prompt → agora), mesma base do footer do histórico
+  // (turn_duration do TUI: prompt → completed), não do step
+  items.push(`${((Date.now() - turnT0) / 1000).toFixed(1)}s`);
+  const tps = turnTps(m.steps, m.started);
+  if (tps !== null) items.push(`${tps.toFixed(1)} tok/s`);
+  items.push(`${out.toLocaleString("pt-BR")} tok`);
+  s.footerEl.innerHTML = "";
+  const line = el("span");
+  line.textContent = items.join(" · ");
+  s.footerEl.appendChild(line);
+  for (const sk of turnSkills) {
+    const schip = el("span", "tool-chip skill-chip");
+    schip.dataset.status = "done";
+    schip.textContent = `skill: ${sk}`;
+    s.footerEl.appendChild(schip);
+  }
+  s.footerEl.hidden = false;
 }
 
 // ---------- detecção de artefatos (degrau 2) ----------
@@ -581,6 +848,7 @@ interface FormInfo {
   id: string;
   title?: string;
   fields?: FormField[];
+  metadata?: { kind?: string };
 }
 
 async function refreshForms(sid: string): Promise<void> {
@@ -599,8 +867,9 @@ function renderFormCards(sid: string, list: FormInfo[]): void {
   for (const f of list) {
     const card = el("div", "perm-card");
     const title = el("div", "perm-title");
-    // tool question do motor: title "Questions", metadata.kind === "question"
-    title.textContent = f.title ?? "Formulário";
+    // tool question do motor: metadata.kind === "question" (schema form.created)
+    title.textContent =
+      f.metadata?.kind === "question" ? "Perguntas do modelo" : (f.title ?? "Formulário");
     card.appendChild(title);
     for (const field of f.fields ?? []) {
       const key = field.key ?? field.name ?? "";
@@ -708,15 +977,26 @@ export interface LiveTokens {
   elapsed: number;
 }
 
-/** Tokens do turno atual ao vivo: usage cumulativo (baseline no início do
- *  turno) + estimativa chars/4 do trecho ainda não reportado. */
+/** Tokens do turno ao vivo. O motor 2.5.0 só reporta usage no FIM de cada
+ *  step (captura SSE comprovada), então: exato dos steps concluídos (usage −
+ *  baseline) + estimativa do step corrente (chars ÷ charPerTok calibrado por
+ *  step). Rate = estimativa ÷ tempo de streaming do step atual (first-token
+ *  event) — mesma fórmula do footer TUI, aplicada ao vivo. Monotônico. */
 export function getLiveTokens(): LiveTokens | null {
-  if (!usage || !turnT0) return null;
-  const est = Math.floor(turnChars / 4);
-  const out = usage.output - turnBase.output + (usage.reasoning - turnBase.reasoning) + est;
-  const elapsed = (Date.now() - turnT0) / 1000;
-  const output = Math.max(0, out);
-  return { output, rate: elapsed > 0.5 ? output / elapsed : 0, elapsed };
+  if (!turnT0) return null;
+  const past = usage
+    ? Math.max(0, usage.output + usage.reasoning - turnBase.output - turnBase.reasoning)
+    : 0;
+  const est = stepFirstTokenAt > 0 ? stepChars / charPerTok : 0;
+  let total = past + est;
+  if (total < lastLiveTotal) total = lastLiveTotal; // clamp monotônico
+  lastLiveTotal = total;
+  let rate = 0;
+  if (stepFirstTokenAt > 0) {
+    const streamSecs = (Date.now() - stepFirstTokenAt) / 1000;
+    if (streamSecs > 0.5) rate = Math.max(0, est / streamSecs);
+  }
+  return { output: Math.round(total), rate, elapsed: (Date.now() - turnT0) / 1000 };
 }
 
 export interface SessionStats {
@@ -757,6 +1037,15 @@ export function getSessionStats(): SessionStats {
           historyCurrent.add(s.id);
           bump(s.id);
         }
+      }
+      continue;
+    }
+    // mensagem type "skill" do stream (ativação comprovada ao vivo)
+    if (m.type === "skill") {
+      const name = m.name ?? m.skill ?? "";
+      if (name) {
+        historyCurrent.add(name);
+        bump(name);
       }
       continue;
     }

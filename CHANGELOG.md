@@ -3,6 +3,71 @@
 Todas as mudanças relevantes do Visium. Formato inspirado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.3.0] — 27/12/2026
+
+### Observabilidade visível (reclamação do autor: "está faltando um bocado")
+
+As cinco queixas, todas atacadas com **o TUI do OpenCode como especificação**
+(código extraído de `anomalyco/opencode` v2.5.0 — `cli-rs/crates/tui/`:
+`routes/session/messages/footer.rs`, `messages/skill.rs`, `tools/question.rs`
++ `protocol/openapi.json` + capturas SSE ao vivo):
+
+1. **Stats invisíveis** (o ⓘ era um ícone que ninguém acha) → **strip sempre
+   visível no header**: `N ped · T · X tok · N skills` + célula ao vivo
+   `▲N (+R/s)` durante o turno. Clique = popover de detalhes (existente).
+   Mobile ≤640px: strip cai para a própria linha, centralizado.
+2. **tok/s que não parecia real** → duas causas provadas: (a) o chip mostrava
+   **média cumulativa desde o início do turno** (4.1→66.3 subindo sempre —
+   amostragem ao vivo comprovou); (b) o engine **só reporta usage no fim de
+   cada step** (captura: 1 usage.updated por turno) então a estimativa ia
+   100% em chars/4 — e o reasoning nem contava (−44%: 1619 vs 2920 reais).
+   Agora: exato dos steps concluídos + estimativa do step corrente com
+   **charPerTok calibrado por step** (EWMA 1.8–6) e **rate = estimativa ÷
+   tempo de streaming do step** (mesma fórmula do footer TUI, ao vivo).
+   Medido: +129→+144.5 tok/s estável vs footer real 166.4 tok/s (−13%);
+   antes: 4→66 falso. Ground truth: steps 185+92+21 = 298 = strip exato.
+3. **"Piscando"** → o chip live tinha `animation: pulse` literal no CSS
+   (linha 997!) + nascia/morria + texto saltando. Agora: strip fixo,
+   `tabular-nums`, texto trocado no lugar, sem animação (modo live = só
+   borda/cor).
+4. **Footer por mensagem** (spec footer.rs): `Agent · model · duração do
+   turno · tok/s · N tok` + chips de skill — ao vivo (atualizado a cada
+   `step.ended`) e no histórico (duração = prompt→completed; tps =
+   `Σ(out+reasoning) ÷ Σ(streamed−firstToken)` do turno até a mensagem).
+5. **Skills** (spec skill.rs + openapi): o sinal definitivo do motor é
+   **`session.skill.activated`** (evento, sessionID no topo) + mensagem
+   **`type:"skill"`** no stream — não o regex de `read` (skill ativada por
+   anexo/autoinvoke nunca é lida como arquivo; comprovado: 0 mensagens
+   skill no DB antes). Agora: chip ao vivo nos dois sinais + anexo via
+   `session.inbox.enqueued`, **aviso `→ Skill <nome>` no transcript** (como
+   o TUI), contagem no strip, totais + "nesta chamada" no popover, e o
+   regex de read continua como sinal secundário.
+
+### Question (complemento do F10.4)
+
+- Card com título **"Perguntas do modelo"** quando `metadata.kind ===
+  "question"` (schema `form.created` confirma o sessionID aninhado — o fix
+  do F10.4 era o correto pelo contrato).
+- **Q&A no transcript** (spec question.rs): tool part `question` com
+  `state.metadata.answers` (comprovado: `[["Verde"],[],[]]`) renderiza bloco
+  "Perguntas" com par pergunta/resposta — ao recarregar a conversa.
+- `POST /api/experimental/session/{id}/skill {id}` → 204 → `skill.activated`
+  + mensagem skill + retoma execução (provado ao vivo no SKILLOK).
+
+### Bateria (tudo ao vivo, instância própria)
+
+- Strip: load `7 ped · 15m16s · 22,8k tok` (Saudação) → turno `▲16 → +144.5/s`
+  → `2 ped · 7.6s · 456 tok` (questão) — sem mistura entre sessões
+  (`bindSession` agora reseta sessionMsgs/usage).
+- Footers: 16 no histórico da Saudação + 3 ao vivo no turno integrado
+  (`Build · qwen4 · 1.1s · 166.4 tok/s · 185 tok ●skill: spike-test`).
+- Skill: ativação ao vivo → chip; read → chip; aviso no transcript; strip
+  `1 skill`; dedup de chip (skill message + read não duplicavam).
+- Question: card live → Verde → OK → reload → bloco Q&A.
+- 390px: strip na 2ª linha, sem h-scroll. Console: 0 erros em todos os testes.
+- Evidências: `docs/qa/f11-strip-*.png`, `f11-question-card-*.png`,
+  `f11-transcript-*.png`, `f11-mobile-390-*.png`.
+
 ## [0.2.1] — 27/12/2026
 
 ### Tool `question` invisível (bug reportado pelo autor)

@@ -66,11 +66,16 @@
           <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
         </button>
         <h1 class="header-title" id="chat-title">Visium</h1>
-        <span class="live-chip" id="live-tokens" role="status" hidden></span>
         <label class="visually-hidden" for="model-select">Modelo</label>
         <select class="model-select" id="model-select"></select>
-        <button class="hdr-btn" id="stats-btn" type="button" aria-label="Estatísticas da conversa" title="Estatísticas da conversa">
-          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></svg>
+        <button
+          class="stats-strip"
+          id="stats-strip"
+          type="button"
+          aria-label="Estatísticas da conversa"
+          title="Estatísticas da conversa — clique para detalhes"
+        >
+          …
         </button>
         <span class="status-chip" id="engine-status" role="status">motor: …</span>
         <div class="stats-pop" id="stats-pop" role="dialog" aria-label="Estatísticas da conversa" hidden></div>

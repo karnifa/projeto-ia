@@ -965,36 +965,34 @@ body.is-busy .status-chip { border-color: var(--visium-accent); }
    F10.2 — @menção, tokens ao vivo, stats da sessão, skills
    ============================================================ */
 
-/* ---------- header: botão sempre visível + chip live ---------- */
+/* ---------- header: strip de stats sempre visível (F11) ---------- */
+/* substitui o chip live pulsante (o `animation: pulse` era o "piscando"
+   reportado) — posição fixa, tabular-nums, texto trocado no lugar; o modo
+   live muda só borda/cor. Clique abre o popover de detalhes. */
 .main-header { position: relative; }
-.hdr-btn {
+.stats-strip {
+  flex: none;
   display: inline-flex;
   align-items: center;
-  justify-content: center;
-  width: 30px;
-  height: 30px;
-  flex: none;
-  border-radius: var(--visium-radius-sm);
-  border: 1px solid var(--visium-border);
-  color: var(--visium-text-muted);
-  cursor: pointer;
-  transition: border-color var(--visium-transition), color var(--visium-transition);
-}
-.hdr-btn:hover { border-color: var(--visium-accent); color: var(--visium-accent); }
-
-.live-chip {
-  flex: none;
   padding: 2px var(--visium-space-3);
-  border: 1px solid var(--visium-accent);
+  border: 1px solid var(--visium-border);
   border-radius: var(--visium-radius-pill);
   font-family: var(--visium-font-mono);
   font-size: var(--visium-text-sm);
-  color: var(--visium-accent);
+  color: var(--visium-text-muted);
   white-space: nowrap;
   background: var(--visium-surface);
+  cursor: pointer;
+  font-variant-numeric: tabular-nums;
+  transition: border-color var(--visium-transition), color var(--visium-transition);
 }
-.live-chip[hidden] { display: none; }
-body.is-busy .live-chip { animation: pulse 1.6s infinite ease-in-out; }
+.stats-strip:hover { border-color: var(--visium-border-strong); color: var(--visium-text); }
+.stats-strip[data-mode="live"] { border-color: var(--visium-accent); color: var(--visium-accent); }
+@media (max-width: 640px) {
+  .main-header { flex-wrap: wrap; }
+  .header-title { flex: 1 1 auto; }
+  .stats-strip { order: 10; flex: 1 1 100%; justify-content: center; }
+}
 
 /* ---------- popover de stats ---------- */
 .stats-pop {
@@ -1038,6 +1036,54 @@ body.is-busy .live-chip { animation: pulse 1.6s infinite ease-in-out; }
 /* ---------- chips de skill ---------- */
 .skill-chip { border-color: var(--visium-accent-2); color: var(--visium-accent-2); }
 .skill-chip::before { background: var(--visium-accent-2); }
+
+/* ============================================================
+   F11 — observabilidade visível (spec do TUI: footer.rs,
+   skill.rs, question.rs; captura SSE + openapi v2.5.0)
+   ============================================================ */
+
+/* ---------- footer por mensagem (agent · model · dur · tok/s · tok) ---------- */
+.msg-foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--visium-space-2);
+  margin-top: 6px;
+  padding-left: 3px;
+  font-family: var(--visium-font-mono);
+  font-size: var(--visium-text-sm);
+  color: var(--visium-text-muted);
+  font-variant-numeric: tabular-nums;
+}
+.msg-foot[hidden] { display: none; }
+.msg-foot .tool-chip { font-size: var(--visium-text-sm); }
+
+/* ---------- aviso de skill no transcript (`→ Skill <nome>`) ---------- */
+.msg-skill-notice {
+  display: flex;
+  align-items: baseline;
+  gap: var(--visium-space-2);
+  padding: 2px 0 2px 3px;
+  font-size: var(--visium-text-sm);
+  color: var(--visium-text-muted);
+}
+.msg-skill-icon { flex: none; width: 2ch; }
+
+/* ---------- Q&A do tool question no transcript ---------- */
+.qa-block {
+  margin-top: var(--visium-space-2);
+  padding: var(--visium-space-3);
+  border: 1px solid var(--visium-border);
+  border-radius: var(--visium-radius-md);
+  background: var(--visium-surface);
+  display: flex;
+  flex-direction: column;
+  gap: var(--visium-space-2);
+}
+.qa-title { font-weight: 600; font-size: var(--visium-text-sm); }
+.qa-row { display: flex; flex-direction: column; gap: 1px; }
+.qa-q { font-size: var(--visium-text-sm); color: var(--visium-text-muted); }
+.qa-a { font-size: var(--visium-text-sm); }
 
 /* ---------- dropdown de @menção ---------- */
 .composer { position: relative; }

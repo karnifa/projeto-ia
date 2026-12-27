@@ -145,6 +145,7 @@ async function openSession(id: string): Promise<void> {
   const s = state.sessions.find((x) => x.id === id);
   chatTitle.textContent = s?.title ?? "Conversa";
   await loadSession(id);
+  renderStrip();
   input.focus();
 }
 
@@ -155,6 +156,7 @@ function newSession(): void {
   renderSessionList();
   chatTitle.textContent = "Nova conversa";
   clearCanvas();
+  renderStrip();
   input.focus();
 }
 
@@ -403,8 +405,7 @@ async function refreshHealth(): Promise<void> {
 
 let mentionCtl: { isOpen: () => boolean } = { isOpen: () => false };
 
-const liveChip = qs("#live-tokens") as HTMLElement;
-const statsBtn = qs("#stats-btn") as HTMLElement;
+const statsStrip = qs("#stats-strip") as HTMLElement;
 const statsPop = qs("#stats-pop") as HTMLElement;
 let liveTimer: number | null = null;
 let statsOpen = false;
@@ -412,6 +413,33 @@ let statsOpen = false;
 function fmtMs(ms: number): string {
   const s = ms / 1000;
   return s < 60 ? `${s.toFixed(1)}s` : `${Math.floor(s / 60)}m${Math.round(s % 60)}s`;
+}
+
+function fmtK(n: number): string {
+  return n < 10_000 ? n.toLocaleString("pt-BR") : `${(n / 1000).toFixed(1).replace(".", ",")}k`;
+}
+
+/** Strip sempre visível no header (F11 — spec TUI: o footer do prompt mostra
+ *  tokens da sessão; aqui o strip mostra pedidos/tempo/totais + célula ao
+ *  vivo durante o turno). Clique abre o popover de detalhes. Sem piscar:
+ *  posição fixa, tabular-nums, texto trocado no lugar. */
+function renderStrip(): void {
+  const st = getSessionStats();
+  const isBusy = document.body.classList.contains("is-busy");
+  const lt = getLiveTokens();
+  const live = isBusy && lt !== null && (lt.output > 0 || lt.rate > 0.5);
+  const parts: string[] = [`${st.turns} ped`];
+  if (st.totalMs > 0) parts.push(fmtMs(st.totalMs));
+  if (st.tokens) parts.push(`${fmtK(st.tokens.output + st.tokens.reasoning)} tok`);
+  if (live && lt) {
+    parts.push(`▲${lt.output.toLocaleString("pt-BR")}${lt.rate > 0.5 ? ` (+${lt.rate.toFixed(1)}/s)` : ""}`);
+  }
+  if (st.skillsTotal.length > 0) {
+    parts.push(`${st.skillsTotal.length} skill${st.skillsTotal.length > 1 ? "s" : ""}`);
+  }
+  const text = parts.join(" · ");
+  if (statsStrip.textContent !== text) statsStrip.textContent = text;
+  statsStrip.dataset.mode = live ? "live" : "idle";
 }
 
 function renderStats(): void {
@@ -504,14 +532,14 @@ function setStatsOpen(open: boolean): void {
   if (open) renderStats();
 }
 
-statsBtn?.addEventListener("click", (e) => {
+statsStrip?.addEventListener("click", (e) => {
   e.stopPropagation();
   setStatsOpen(!statsOpen);
 });
 document.addEventListener("click", (e) => {
   if (!statsOpen) return;
   const t = e.target as Node;
-  if (statsPop.contains(t) || statsBtn?.contains(t)) return;
+  if (statsPop.contains(t) || statsStrip?.contains(t)) return;
   setStatsOpen(false);
 });
 document.addEventListener("keydown", (e) => {
@@ -521,14 +549,7 @@ document.addEventListener("keydown", (e) => {
 function startLive(): void {
   if (liveTimer !== null) return;
   liveTimer = window.setInterval(() => {
-    const lt = getLiveTokens();
-    if (lt && document.body.classList.contains("is-busy")) {
-      // evita o flash "0.0 tok/s" do primeiro tick (nada gerado ainda)
-      if (lt.elapsed > 0.8 && lt.output > 0) {
-        liveChip.hidden = false;
-        liveChip.textContent = `${lt.rate.toFixed(1)} tok/s · ${lt.output} tok`;
-      }
-    }
+    renderStrip();
     if (statsOpen) renderStats();
   }, 400);
 }
@@ -552,10 +573,8 @@ initChatView(messagesEl, permZone, formZone, {
   onBusyChange: (b) => {
     document.body.classList.toggle("is-busy", b);
     if (b) startLive();
-    else {
-      liveChip.hidden = true;
-      if (statsOpen) renderStats();
-    }
+    renderStrip();
+    if (statsOpen) renderStats();
   },
   onSessionRenamed: (id, title) => {
     const s = state.sessions.find((x) => x.id === id);
@@ -583,6 +602,7 @@ async function init(): Promise<void> {
   await Promise.all([loadSessions(), loadModels(), loadAgents()]);
   await applySkin();
   refreshHealth();
+  renderStrip();
   window.setInterval(refreshHealth, 15_000);
   try {
     const cfg = await apiGet<{ visium: { lastSessionId: string | null } }>("/api/config");
