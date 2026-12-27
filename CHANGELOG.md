@@ -3,6 +3,45 @@
 Todas as mudanças relevantes do Visium. Formato inspirado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.2.1] — 27/12/2026
+
+### Tool `question` invisível (bug reportado pelo autor)
+
+O modelo chamou a tool `question` e nada apareceu. Causa raiz provada por
+captura SSE ao vivo + banco do motor (`node:sqlite` no `opencode.db`):
+
+- O motor 2.5.0 materializa `question` como um **form** (`metadata.kind:
+  "question"`): `GET /api/session/{id}/form` lista, `POST .../form/{id}/reply`
+  responde com `{answer: {q0: "…"}}`. O turno **bloqueia** até responder.
+- O evento `form.created` traz o `sessionID` **aninhado** em
+  `data.form.sessionID` — os demais eventos trazem no topo do payload.
+- O gate de eventos do chat-view (`if (!sid || sid !== currentSessionId)
+  return`) derivava o id só do topo → `form.created` era **descartado antes
+  do switch** → `refreshForms` nunca disparava → card nunca aparecia ao
+  vivo. (`form.replied` traz id no topo — comprovado na captura; o load
+  também chamava refreshForms, por isso o reload "salvava", mas nada ao
+  vivo.)
+- **Fix 1**: fallback `data.form.sessionID` na derivação do `sid`.
+- **Fix 2**: `renderFormCards` reescrito para o shape real — `title` +
+  `description` (antes usava `label`, que não existe → mostrava "q0"),
+  `options` como **radios com descrição** + campo livre quando
+  `custom !== false`; coleta por `.form-field` (livre > opção marcada >
+  checkbox > número > texto; vazios ficam de fora — o motor marca
+  "Unanswered" no tool result).
+- CSS novo: `.form-field`, `.form-desc`, `.form-opts`, `.form-opt`
+  (`:has(input:checked)` com accent), `.form-opt-desc`, `.form-custom`.
+
+Ciclo completo comprovado (captura SSE): `session.tool.input.started/ended`
+→ `session.tool.called` → **`form.created`** (turno bloqueia) → reply
+`{answer}` → `form.replied` → `session.tool.success` (tool result "User has
+answered…") → turno continua.
+
+Verificado na instância do autor: o form preso do teste dele (plano Spring,
+4 perguntas) renderizou na sessão "Saudação" → respondido pelo card → turno
+destravou com "OK"; sessão nova → question apareceu **live em 4 s** sem
+reload → respondido → "OK."; console 0 erros. Evidências:
+`docs/qa/question-card-*.png`.
+
 ## [0.2.0] — 27/12/2026
 
 ### Durante a verificação (bugs achados nos testes ao vivo)

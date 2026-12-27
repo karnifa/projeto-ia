@@ -326,7 +326,14 @@ function scheduleRender(s: StreamBuf): void {
 
 export function handleEvent(evt: BridgeEvent): void {
   const d = (evt.data ?? {}) as Record<string, unknown>;
-  const sid = (d.sessionID as string) ?? undefined;
+  // sessionID no topo do evento. Exceção comprovada (captura SSE 2.5.0):
+  // `form.created` traz o id só aninhado em data.form.sessionID — sem o
+  // fallback, o gate abaixo descartava o evento e o card do tool `question`
+  // nunca aparecia ao vivo (bug reportado pelo autor).
+  const sid =
+    (d.sessionID as string) ??
+    ((d.form as Record<string, unknown> | undefined)?.sessionID as string) ??
+    undefined;
   const mid = (d.assistantMessageID as string) ?? "";
 
   if (evt.type === "bridge.connected" || evt.type === "bridge.resync") {
@@ -562,7 +569,12 @@ interface FormField {
   key?: string;
   name?: string;
   label?: string;
+  /** shape real do motor 2.5.0 (tool question → form): */
+  title?: string;
+  description?: string;
   type?: string;
+  options?: Array<{ value?: string; label?: string; description?: string }>;
+  custom?: boolean;
 }
 
 interface FormInfo {
@@ -587,21 +599,61 @@ function renderFormCards(sid: string, list: FormInfo[]): void {
   for (const f of list) {
     const card = el("div", "perm-card");
     const title = el("div", "perm-title");
+    // tool question do motor: title "Questions", metadata.kind === "question"
     title.textContent = f.title ?? "Formulário";
     card.appendChild(title);
     for (const field of f.fields ?? []) {
       const key = field.key ?? field.name ?? "";
       if (!key) continue;
-      const row = el("div", "form-row");
-      const lab = el("label", "form-label");
-      lab.textContent = field.label ?? key;
-      lab.htmlFor = `frm-${f.id}-${key}`;
+      const row = el("div", "form-field");
+      row.dataset.key = key;
+      const lab = el("div", "form-label");
+      lab.textContent = field.title ?? field.label ?? key;
       row.appendChild(lab);
-      const input = el("input");
-      input.id = `frm-${f.id}-${key}`;
-      input.type =
-        field.type === "boolean" ? "checkbox" : field.type === "number" || field.type === "integer" ? "number" : "text";
-      row.appendChild(input);
+      if (field.description) {
+        const desc = el("div", "form-desc");
+        desc.textContent = field.description;
+        row.appendChild(desc);
+      }
+      const opts = field.options ?? [];
+      if (opts.length > 0) {
+        // tool question: radios com descrição + campo livre (custom)
+        const grp = el("div", "form-opts");
+        for (const o of opts) {
+          const ob = el("label", "form-opt");
+          const radio = el("input");
+          radio.type = "radio";
+          radio.name = `frm-${f.id}-${key}`;
+          radio.value = o.value ?? o.label ?? "";
+          const main = el("span", "form-opt-main");
+          const lt = el("span");
+          lt.textContent = o.label ?? o.value ?? "";
+          main.appendChild(lt);
+          if (o.description) {
+            const od = el("span", "form-opt-desc");
+            od.textContent = o.description;
+            main.appendChild(od);
+          }
+          ob.appendChild(radio);
+          ob.appendChild(main);
+          grp.appendChild(ob);
+        }
+        row.appendChild(grp);
+        if (field.custom !== false) {
+          const custom = el("input", "form-custom");
+          custom.type = "text";
+          custom.placeholder = "outra resposta…";
+          row.appendChild(custom);
+        }
+      } else if (field.type === "boolean") {
+        const cb = el("input");
+        cb.type = "checkbox";
+        row.appendChild(cb);
+      } else {
+        const input = el("input");
+        input.type = field.type === "number" || field.type === "integer" ? "number" : "text";
+        row.appendChild(input);
+      }
       card.appendChild(row);
     }
     const submit = el("button", "perm-btn perm-btn--once");
@@ -609,12 +661,34 @@ function renderFormCards(sid: string, list: FormInfo[]): void {
     submit.textContent = "Responder";
     submit.addEventListener("click", () => {
       const answer: Record<string, string | boolean | number> = {};
-      card.querySelectorAll<HTMLInputElement>("input").forEach((inp) => {
-        const key = inp.id.replace(`frm-${f.id}-`, "");
-        if (inp.type === "checkbox") answer[key] = inp.checked;
-        else if (inp.type === "number") answer[key] = Number(inp.value);
-        else answer[key] = inp.value;
-      });
+      for (const row of card.querySelectorAll<HTMLElement>(".form-field")) {
+        const key = row.dataset.key ?? "";
+        if (!key) continue;
+        // resposta livre vence a opção marcada; campos vazios ficam de fora
+        // (o motor marca "Unanswered" no tool result)
+        const custom = row.querySelector<HTMLInputElement>("input.form-custom");
+        if (custom && custom.value.trim() !== "") {
+          answer[key] = custom.value.trim();
+          continue;
+        }
+        const checked = row.querySelector<HTMLInputElement>("input[type=radio]:checked");
+        if (checked) {
+          answer[key] = checked.value;
+          continue;
+        }
+        const cb = row.querySelector<HTMLInputElement>("input[type=checkbox]");
+        if (cb) {
+          answer[key] = cb.checked;
+          continue;
+        }
+        const num = row.querySelector<HTMLInputElement>("input[type=number]");
+        if (num) {
+          if (num.value.trim() !== "") answer[key] = Number(num.value);
+          continue;
+        }
+        const txt = row.querySelector<HTMLInputElement>("input[type=text]");
+        if (txt && txt.value.trim() !== "") answer[key] = txt.value.trim();
+      }
       void apiSend("POST", `/api/sessions/${sid}/forms/${f.id}/reply`, { answer }).then(
         () => refreshForms(sid),
         () => refreshForms(sid),

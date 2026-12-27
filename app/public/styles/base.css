@@ -712,6 +712,38 @@ body.is-busy .status-chip { border-color: var(--visium-accent); }
   font-size: var(--visium-text-sm);
 }
 
+/* ---------- cards de form/question (F10.4) ---------- */
+/* tool `question` do motor vira um form (metadata.kind: "question"):
+   campos com title/description/options/custom */
+.form-field { display: flex; flex-direction: column; gap: 4px; }
+.form-desc { font-size: var(--visium-text-sm); color: var(--visium-text-muted); }
+.form-opts { display: flex; flex-direction: column; gap: var(--visium-space-1); }
+.form-opt {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--visium-space-2);
+  padding: var(--visium-space-1) var(--visium-space-3);
+  border: 1px solid var(--visium-border);
+  border-radius: var(--visium-radius-sm);
+  cursor: pointer;
+  transition: border-color var(--visium-transition), background var(--visium-transition);
+}
+.form-opt:hover { border-color: var(--visium-border-strong); }
+.form-opt:has(input:checked) { border-color: var(--visium-accent); background: var(--visium-surface-2); }
+.form-opt input { margin-top: 3px; accent-color: var(--visium-accent); }
+.form-opt-main { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.form-opt-desc { font-size: var(--visium-text-sm); color: var(--visium-text-muted); }
+.form-field > input {
+  padding: var(--visium-space-1) var(--visium-space-3);
+  background: var(--visium-surface-2);
+  border: 1px solid var(--visium-border);
+  border-radius: var(--visium-radius-sm);
+  color: var(--visium-text);
+  font: inherit;
+  font-size: var(--visium-text-sm);
+}
+.form-custom { max-width: 340px; }
+
 /* ---------- painel de artefatos ---------- */
 .artifact-panel {
   position: fixed;

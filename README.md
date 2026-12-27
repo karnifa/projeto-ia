@@ -73,12 +73,15 @@ visium/
 4. Peça algo rich: *"responda com um cartão `visium` mostrando X"* →
    iframe sandbox com a skin; páginas inteiras viram **artefatos**
    (`workspace/artifacts/*.html`) abertos em painel.
-5. **ⓘ no header** → stats da conversa: pedidos, tempo de geração, TTFT,
+5. **Perguntas** → quando o modelo usa a tool `question`, um card com as
+   opções (radio + resposta livre) aparece acima do composer; responda e o
+   turno continua.
+6. **ⓘ no header** → stats da conversa: pedidos, tempo de geração, TTFT,
    tokens (do uso cumulativo do motor), tok/s ao vivo no header, e skills
    usadas (total + da chamada atual).
-6. **Skills** → solte `workspace/.opencode/skills/<nome>/SKILL.md` → aparece
+7. **Skills** → solte `workspace/.opencode/skills/<nome>/SKILL.md` → aparece
    na lista (toggle = mover/desmover pasta).
-7. **Config** → auto-aprovar tudo, trocar skin, ver o motor.
+8. **Config** → auto-aprovar tudo, trocar skin, ver o motor.
 
 ## Notas
 
