@@ -50,17 +50,29 @@ async function fetchModels(url: string, apiKey?: string): Promise<string[]> {
   return (data.data ?? []).map((m) => m.id).filter((id): id is string => Boolean(id));
 }
 
+/** Modelos declarados no config (fonte estável enquanto o motor
+ *  re-materializa após um reload — QA F9 achou o pool vazio na janela). */
+function configModels(providerId: string): string[] {
+  const cfg = readEngineConfig();
+  const p = ((cfg.providers ?? {}) as Record<string, Record<string, unknown>>)[providerId];
+  const mm = (p?.models ?? {}) as Record<string, unknown>;
+  return Object.keys(mm);
+}
+
 export async function listProviders(engine: EngineService): Promise<unknown[]> {
   const [providers, models] = await Promise.all([
     engine.request<{ data: Array<{ id: string; name?: string; activation?: string }> }>("GET", "/api/provider"),
     engine.request<{ data: ProviderModelInfo[] }>("GET", "/api/model"),
   ]);
-  return (providers.data ?? []).map((p) => ({
-    id: p.id,
-    name: p.name ?? p.id,
-    activation: p.activation ?? "",
-    models: (models.data ?? []).filter((m) => m.providerID === p.id).map((m) => m.id),
-  }));
+  return (providers.data ?? []).map((p) => {
+    const fromEngine = (models.data ?? []).filter((m) => m.providerID === p.id).map((m) => m.id);
+    return {
+      id: p.id,
+      name: p.name ?? p.id,
+      activation: p.activation ?? "",
+      models: fromEngine.length > 0 ? fromEngine : configModels(p.id),
+    };
+  });
 }
 
 export async function register(engine: EngineService, input: RegisterInput): Promise<RegisterResult> {
@@ -107,9 +119,10 @@ export async function register(engine: EngineService, input: RegisterInput): Pro
 export async function activate(engine: EngineService, providerId: string): Promise<{ model: string }> {
   const models = await engine.request<{ data: ProviderModelInfo[] }>("GET", "/api/model");
   const pool = (models.data ?? []).filter((m) => m.providerID === providerId);
-  const target = pool[0];
-  if (!target) throw new Error(`provider ${providerId} sem modelos`);
-  const modelRef = `${providerId}/${target.id}`;
+  // pool vazio = janela de re-materialização pós-reload: cai no config
+  const firstId = pool[0]?.id ?? configModels(providerId)[0];
+  if (!firstId) throw new Error(`provider ${providerId} sem modelos`);
+  const modelRef = `${providerId}/${firstId}`;
   await writeEngineConfig(engine, (cfg) => {
     cfg.model = modelRef;
   });

@@ -141,7 +141,9 @@ async function deleteSession(id: string): Promise<void> {
 
 // ---------- modelos ----------
 
-async function loadModels(): Promise<void> {
+let modelRetryTimer: number | null = null;
+
+async function loadModels(retry = 0): Promise<void> {
   try {
     const r = await apiGet<{ models: ModelInfo[]; default: ModelDefault | null }>("/api/models");
     state.models = r.models ?? [];
@@ -150,6 +152,13 @@ async function loadModels(): Promise<void> {
     state.models = [];
   }
   renderModelSelect();
+  // QA F9: após cadastro/ativação de provider o motor re-materializa os
+  // models (~20-35s) e a lista chega vazia — re-sonda com espaçamento.
+  if (state.models.length === 0 && retry < 3) {
+    if (modelRetryTimer !== null) window.clearTimeout(modelRetryTimer);
+    const delays = [5000, 15000, 30000];
+    modelRetryTimer = window.setTimeout(() => void loadModels(retry + 1), delays[retry] ?? 30000);
+  }
 }
 
 function renderModelSelect(): void {

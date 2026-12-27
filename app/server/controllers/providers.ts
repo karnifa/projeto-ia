@@ -11,11 +11,14 @@ import { readEngineConfig } from "../lib/engine-config.ts";
 export async function list(ctx: AppContext, _req: IncomingMessage, res: ServerResponse): Promise<void> {
   const providers = await listProviders(ctx.engine);
   const cfg = readEngineConfig();
-  sendJson(res, 200, {
-    ok: true,
-    providers,
-    defaultModel: typeof cfg.model === "string" ? cfg.model : null,
-  });
+  // cfg.model: string "prov/model" (Visium ativa) ou objeto {providerID, model} (seed)
+  let defaultModel: string | null = null;
+  if (typeof cfg.model === "string") defaultModel = cfg.model;
+  else if (cfg.model && typeof cfg.model === "object") {
+    const m = cfg.model as { providerID?: string; model?: string };
+    if (m.providerID && m.model) defaultModel = `${m.providerID}/${m.model}`;
+  }
+  sendJson(res, 200, { ok: true, providers, defaultModel });
 }
 
 export async function create(ctx: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {

@@ -17,8 +17,18 @@ interface ProvidersResponse {
 
 export type Toast = (msg: string) => void;
 
-export async function renderProvidersPanel(body: HTMLElement, toast: Toast): Promise<void> {
-  body.innerHTML = '<p class="empty-hint">carregando providers…</p>';
+/** Re-sona o painel até o pool de modelos re-materializar no motor
+ *  (janela de ~20-35s após reload do config — QA F9). */
+async function repollProviders(body: HTMLElement, toast: Toast, tries = 5): Promise<void> {
+  for (let i = 0; i < tries; i++) {
+    await new Promise((r) => setTimeout(r, 8000));
+    await renderProvidersPanel(body, toast, true);
+    if (body.querySelectorAll(".provider-model-chip").length > 0) return;
+  }
+}
+
+export async function renderProvidersPanel(body: HTMLElement, toast: Toast, quiet = false): Promise<void> {
+  if (!quiet) body.innerHTML = '<p class="empty-hint">carregando providers…</p>';
   let data: ProvidersResponse;
   try {
     data = await apiGet<ProvidersResponse>("/api/providers");
@@ -68,6 +78,7 @@ export async function renderProvidersPanel(body: HTMLElement, toast: Toast): Pro
         );
         window.dispatchEvent(new Event("visium:models-changed"));
         void renderProvidersPanel(body, toast);
+        void repollProviders(body, toast);
       })
       .catch((err) => toast(err instanceof Error ? err.message : String(err)));
   });
@@ -125,6 +136,7 @@ export async function renderProvidersPanel(body: HTMLElement, toast: Toast): Pro
             toast(`provider ativo: ${p.id}`);
             window.dispatchEvent(new Event("visium:models-changed"));
             void renderProvidersPanel(body, toast);
+            void repollProviders(body, toast);
           })
           .catch((err) => toast(err instanceof Error ? err.message : String(err)));
       });

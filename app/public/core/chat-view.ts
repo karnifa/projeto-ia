@@ -28,6 +28,7 @@ interface StreamBuf {
   text: string;
   reasoning: string;
   dirty: boolean;
+  lastTool?: string;
 }
 
 export interface ChatViewHooks {
@@ -296,7 +297,12 @@ export function handleEvent(evt: BridgeEvent): void {
     }
     case "session.tool.input.ended": {
       const s = ensureStream(mid);
-      detectArtifact(s, (d.name as string) ?? "", (d.text as string) ?? "");
+      // QA F9: o ended nem sempre carrega name — casa pelo callId do chip
+      // (que guarda o nome) e cai no último tool do stream.
+      const callId = (d.id as string) ?? "";
+      const chipEl = callId ? chips.get(callId) : undefined;
+      const name = (d.name as string) || chipEl?.textContent || s.lastTool || "";
+      detectArtifact(s, name, (d.text as string) ?? "");
       break;
     }
     case "session.tool.success":
@@ -321,6 +327,7 @@ export function handleEvent(evt: BridgeEvent): void {
 // ---------- atividade de tools ----------
 
 function addChip(s: StreamBuf, callId: string, name: string): void {
+  s.lastTool = name;
   if (chips.has(callId)) return;
   const chip = el("span", "tool-chip");
   chip.dataset.status = "running";
@@ -340,11 +347,16 @@ function detectArtifact(s: StreamBuf, toolName: string, argsText: string): void 
   if (toolName !== "write" || !argsText) return;
   try {
     const args = JSON.parse(argsText) as { path?: string };
-    const p = args.path ?? "";
-    if (!p.startsWith("artifacts/") || !p.endsWith(".html")) return;
-    const fname = p.slice("artifacts/".length);
+    // path relativo OU absoluto: casa o segmento "artifacts/" e o basename
+    const p = (args.path ?? "").replace(/\\/g, "/");
+    const idx = p.lastIndexOf("artifacts/");
+    if (idx < 0) return;
+    const fname = p.slice(idx + "artifacts/".length);
+    if (!fname || fname.includes("/") || !fname.endsWith(".html")) return;
+    if (s.activityEl.querySelector(`[data-artifact="${CSS.escape(fname)}"]`)) return;
     const btn = el("button", "artifact-chip");
     btn.type = "button";
+    btn.dataset.artifact = fname;
     btn.textContent = `artifacts/${fname} — abrir`;
     btn.addEventListener("click", () => openArtifact(fname));
     s.activityEl.appendChild(btn);

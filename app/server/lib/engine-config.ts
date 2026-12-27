@@ -26,7 +26,9 @@ export function engineConfigPath(): string {
 }
 
 export function readEngineConfig(): EngineConfig {
-  return JSON.parse(readFileSync(engineConfigPath(), "utf8")) as EngineConfig;
+  // BOM: editado no Notepad/PS 5.1 quebra JSON.parse — QA F9 achou ao vivo
+  const raw = readFileSync(engineConfigPath(), "utf8").replace(/^\uFEFF/, "");
+  return JSON.parse(raw) as EngineConfig;
 }
 
 export async function writeEngineConfig(

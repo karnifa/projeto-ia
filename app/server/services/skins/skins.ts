@@ -30,7 +30,7 @@ export function listSkins(): SkinInfo[] {
     let manifest: Partial<SkinInfo> = {};
     if (existsSync(manifestPath)) {
       try {
-        manifest = JSON.parse(readFileSync(manifestPath, "utf8")) as Partial<SkinInfo>;
+        manifest = JSON.parse(readFileSync(manifestPath, "utf8").replace(/^\uFEFF/, "")) as Partial<SkinInfo>;
       } catch {
         // manifest quebrado: usa o nome da pasta
       }
