@@ -11,7 +11,10 @@ import {
   appendUserMessage,
   clearCanvas,
   bindSession,
+  getSessionStats,
+  getLiveTokens,
 } from "./chat-view.ts";
+import { initMention } from "./mention.ts";
 import { renderProvidersPanel } from "./panels/providers.ts";
 import { renderSkillsPanel } from "./panels/skills.ts";
 import { renderMcpsPanel } from "./panels/mcps.ts";
@@ -38,6 +41,8 @@ interface ModelDefault {
 interface AgentRef {
   id: string;
   name: string;
+  mode?: string;
+  description?: string;
 }
 
 const state: {
@@ -278,7 +283,8 @@ async function sendMessage(): Promise<void> {
 }
 
 input.addEventListener("keydown", (e) => {
-  if (e.key === "Enter" && !e.shiftKey) {
+  // dropdown de @menção aberto (registrado antes de initMention) → Enter completa
+  if (e.key === "Enter" && !e.shiftKey && !mentionCtl.isOpen()) {
     e.preventDefault();
     void sendMessage();
   }
@@ -377,6 +383,140 @@ async function refreshHealth(): Promise<void> {
   }
 }
 
+// ---------- @menção + tokens ao vivo + stats ----------
+
+let mentionCtl: { isOpen: () => boolean } = { isOpen: () => false };
+
+const liveChip = qs("#live-tokens") as HTMLElement;
+const statsBtn = qs("#stats-btn") as HTMLElement;
+const statsPop = qs("#stats-pop") as HTMLElement;
+let liveTimer: number | null = null;
+let statsOpen = false;
+
+function fmtMs(ms: number): string {
+  const s = ms / 1000;
+  return s < 60 ? `${s.toFixed(1)}s` : `${Math.floor(s / 60)}m${Math.round(s % 60)}s`;
+}
+
+function renderStats(): void {
+  const st = getSessionStats();
+  statsPop.innerHTML = "";
+  const head = document.createElement("div");
+  head.className = "stats-pop-head";
+  const ht = document.createElement("span");
+  ht.textContent = "Estatísticas da conversa";
+  head.appendChild(ht);
+
+  const grid = document.createElement("dl");
+  grid.className = "stats-grid";
+  const row = (label: string, value: string, sub?: string): void => {
+    const wrap = document.createElement("div");
+    const dt = document.createElement("dt");
+    dt.textContent = label;
+    const dd = document.createElement("dd");
+    dd.textContent = value;
+    wrap.appendChild(dt);
+    wrap.appendChild(dd);
+    if (sub) {
+      const sm = document.createElement("small");
+      sm.textContent = sub;
+      wrap.appendChild(sm);
+    }
+    grid.appendChild(wrap);
+  };
+  const avg = st.turns > 0 ? st.totalMs / st.turns : 0;
+  row("Pedidos", String(st.turns), st.turns === 1 ? "1 turno" : undefined);
+  row("Tempo de geração", fmtMs(st.totalMs), st.turns > 0 ? `média ${fmtMs(avg)}` : undefined);
+  row("TTFT (última)", st.lastTTFT !== null ? fmtMs(st.lastTTFT) : "—");
+  if (st.tokens) {
+    row(
+      "Tokens gerados",
+      String(st.tokens.output + st.tokens.reasoning),
+      `saída ${st.tokens.output} + raciocínio ${st.tokens.reasoning}`,
+    );
+    row("Entrada / cache read", `${st.tokens.input.toLocaleString("pt-BR")} / ${st.tokens.cacheRead.toLocaleString("pt-BR")}`);
+  }
+  statsPop.appendChild(head);
+  statsPop.appendChild(grid);
+
+  const sk = document.createElement("div");
+  sk.className = "stats-skills";
+  const skTitle = document.createElement("span");
+  skTitle.className = "stats-skills-title";
+  skTitle.textContent = "Skills";
+  sk.appendChild(skTitle);
+  const totalRow = document.createElement("div");
+  totalRow.className = "stats-skills-row";
+  if (st.skillsTotal.length === 0) {
+    totalRow.textContent = "nenhuma usada nesta conversa";
+  } else {
+    for (const s of st.skillsTotal) {
+      const chip = document.createElement("span");
+      chip.className = "tool-chip skill-chip";
+      chip.dataset.status = "done";
+      chip.textContent = `${s.name} ×${s.count}`;
+      totalRow.appendChild(chip);
+    }
+  }
+  sk.appendChild(totalRow);
+  const curRow = document.createElement("div");
+  curRow.className = "stats-skills-row";
+  const curLabel = document.createElement("span");
+  curLabel.className = "stats-cur-label";
+  curLabel.textContent = "nesta chamada:";
+  curRow.appendChild(curLabel);
+  if (st.skillsCurrent.length === 0) {
+    const dash = document.createElement("span");
+    dash.textContent = "—";
+    curRow.appendChild(dash);
+  } else {
+    for (const name of st.skillsCurrent) {
+      const chip = document.createElement("span");
+      chip.className = "tool-chip skill-chip";
+      chip.dataset.status = "running";
+      chip.textContent = name;
+      curRow.appendChild(chip);
+    }
+  }
+  sk.appendChild(curRow);
+  statsPop.appendChild(sk);
+}
+
+function setStatsOpen(open: boolean): void {
+  statsOpen = open;
+  statsPop.hidden = !open;
+  if (open) renderStats();
+}
+
+statsBtn?.addEventListener("click", (e) => {
+  e.stopPropagation();
+  setStatsOpen(!statsOpen);
+});
+document.addEventListener("click", (e) => {
+  if (!statsOpen) return;
+  const t = e.target as Node;
+  if (statsPop.contains(t) || statsBtn?.contains(t)) return;
+  setStatsOpen(false);
+});
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && statsOpen) setStatsOpen(false);
+});
+
+function startLive(): void {
+  if (liveTimer !== null) return;
+  liveTimer = window.setInterval(() => {
+    const lt = getLiveTokens();
+    if (lt && document.body.classList.contains("is-busy")) {
+      // evita o flash "0.0 tok/s" do primeiro tick (nada gerado ainda)
+      if (lt.elapsed > 0.8 && lt.output > 0) {
+        liveChip.hidden = false;
+        liveChip.textContent = `${lt.rate.toFixed(1)} tok/s · ${lt.output} tok`;
+      }
+    }
+    if (statsOpen) renderStats();
+  }, 400);
+}
+
 // ---------- toast ----------
 
 function toast(msg: string): void {
@@ -395,6 +535,11 @@ window.addEventListener("visium:models-changed", () => void loadModels());
 initChatView(messagesEl, permZone, formZone, {
   onBusyChange: (b) => {
     document.body.classList.toggle("is-busy", b);
+    if (b) startLive();
+    else {
+      liveChip.hidden = true;
+      if (statsOpen) renderStats();
+    }
   },
   onSessionRenamed: (id, title) => {
     const s = state.sessions.find((x) => x.id === id);
@@ -412,6 +557,9 @@ initChatView(messagesEl, permZone, formZone, {
 connectEvents((evt) => handleEvent(evt));
 
 async function init(): Promise<void> {
+  // @menção: registrado DEPOIS do keydown do composer (ordem dos listeners
+  // garante que Enter primeiro vê o dropdown e não envia)
+  mentionCtl = initMention(input, () => state.agents);
   await Promise.all([loadSessions(), loadModels(), loadAgents()]);
   await applySkin();
   refreshHealth();

@@ -928,3 +928,114 @@ body.is-busy .status-chip { border-color: var(--visium-accent); }
 
 /* linha de skin */
 .skin-row { display: flex; flex-direction: column; gap: var(--visium-space-2); align-items: flex-start; }
+
+/* ============================================================
+   F10.2 — @menção, tokens ao vivo, stats da sessão, skills
+   ============================================================ */
+
+/* ---------- header: botão sempre visível + chip live ---------- */
+.main-header { position: relative; }
+.hdr-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  flex: none;
+  border-radius: var(--visium-radius-sm);
+  border: 1px solid var(--visium-border);
+  color: var(--visium-text-muted);
+  cursor: pointer;
+  transition: border-color var(--visium-transition), color var(--visium-transition);
+}
+.hdr-btn:hover { border-color: var(--visium-accent); color: var(--visium-accent); }
+
+.live-chip {
+  flex: none;
+  padding: 2px var(--visium-space-3);
+  border: 1px solid var(--visium-accent);
+  border-radius: var(--visium-radius-pill);
+  font-family: var(--visium-font-mono);
+  font-size: var(--visium-text-sm);
+  color: var(--visium-accent);
+  white-space: nowrap;
+  background: var(--visium-surface);
+}
+.live-chip[hidden] { display: none; }
+body.is-busy .live-chip { animation: pulse 1.6s infinite ease-in-out; }
+
+/* ---------- popover de stats ---------- */
+.stats-pop {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: var(--visium-space-5);
+  z-index: 70;
+  width: min(360px, calc(100vw - 32px));
+  padding: var(--visium-space-4);
+  background: var(--visium-card);
+  border: 1px solid var(--visium-border-strong);
+  border-radius: var(--visium-radius-md);
+  box-shadow: var(--visium-shadow-lg);
+  display: flex;
+  flex-direction: column;
+  gap: var(--visium-space-3);
+}
+.stats-pop[hidden] { display: none; }
+.stats-pop-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-weight: 600;
+  font-size: var(--visium-text-sm);
+}
+.stats-grid { margin: 0; display: flex; flex-direction: column; gap: var(--visium-space-2); }
+.stats-grid > div {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  gap: 2px var(--visium-space-3);
+  align-items: baseline;
+}
+.stats-grid dt { color: var(--visium-text-muted); font-size: var(--visium-text-sm); }
+.stats-grid dd { margin: 0; font-family: var(--visium-font-mono); font-size: var(--visium-text-sm); text-align: right; }
+.stats-grid small { grid-column: 1 / -1; color: var(--visium-text-dim); font-size: var(--visium-text-sm); text-align: right; }
+.stats-skills { display: flex; flex-direction: column; gap: var(--visium-space-2); border-top: 1px solid var(--visium-border); padding-top: var(--visium-space-3); }
+.stats-skills-title { font-weight: 600; font-size: var(--visium-text-sm); }
+.stats-skills-row { display: flex; flex-wrap: wrap; gap: var(--visium-space-2); align-items: center; font-size: var(--visium-text-sm); color: var(--visium-text-dim); }
+.stats-cur-label { color: var(--visium-text-muted); }
+
+/* ---------- chips de skill ---------- */
+.skill-chip { border-color: var(--visium-accent-2); color: var(--visium-accent-2); }
+.skill-chip::before { background: var(--visium-accent-2); }
+
+/* ---------- dropdown de @menção ---------- */
+.composer { position: relative; }
+.mention-dd {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: var(--visium-space-5);
+  z-index: 75;
+  width: min(420px, calc(100% - 2 * var(--visium-space-5)));
+  max-height: 280px;
+  overflow-y: auto;
+  background: var(--visium-card);
+  border: 1px solid var(--visium-border-strong);
+  border-radius: var(--visium-radius-md);
+  box-shadow: var(--visium-shadow-lg);
+  padding: var(--visium-space-2);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mention-dd[hidden] { display: none; }
+.mention-item {
+  display: flex;
+  align-items: center;
+  gap: var(--visium-space-3);
+  padding: var(--visium-space-2) var(--visium-space-3);
+  border-radius: var(--visium-radius-sm);
+  cursor: pointer;
+}
+.mention-item.is-sel { background: var(--visium-surface-2); }
+.mention-id { font-family: var(--visium-font-mono); font-size: var(--visium-text-sm); color: var(--visium-accent); flex: none; }
+.mention-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--visium-text-sm); color: var(--visium-text-muted); }
+.mention-mode { flex: none; }

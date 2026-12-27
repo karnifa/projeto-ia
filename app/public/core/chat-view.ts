@@ -10,6 +10,9 @@ interface EngineMessage {
   type: string;
   text?: string;
   content?: Array<Record<string, unknown>>;
+  time?: { created?: number; completed?: number; firstToken?: number };
+  tokens?: { input?: number; output?: number; reasoning?: number; cache?: { read?: number } };
+  payload?: { skills?: Array<{ id?: string }> };
 }
 
 interface PermissionRequest {
@@ -46,6 +49,61 @@ let busy = false;
 const streams = new Map<string, StreamBuf>();
 const chips = new Map<string, HTMLElement>();
 let rafPending = false;
+
+// ---------- uso/tokens/skills (stats da sessão) ----------
+
+let sessionMsgs: EngineMessage[] = [];
+interface UsageSnap {
+  input: number;
+  output: number;
+  reasoning: number;
+  cacheRead: number;
+  at: number;
+}
+let usage: UsageSnap | null = null;
+let turnBase = { output: 0, reasoning: 0 };
+let turnChars = 0;
+let turnT0 = 0;
+const turnSkills = new Set<string>();
+
+/** Skills: tool lê/roda …skills/<nome>/SKILL.md → skill em uso. */
+const SKILL_RE = /[\\/]skills[\\/]([^\\/]+)[\\/]SKILL\.md/i;
+
+function skillFromPath(p: string): string | null {
+  const m = SKILL_RE.exec(p);
+  return m ? (m[1] ?? null) : null;
+}
+
+/** Recarrega só o dado bruto das mensagens (stats) no fim do turno. */
+async function syncSessionMsgs(sid: string): Promise<void> {
+  if (sid !== currentSessionId) return;
+  try {
+    const r = await apiGet<{ messages: EngineMessage[] }>(`/api/sessions/${sid}/messages`);
+    sessionMsgs = r.messages ?? [];
+  } catch {
+    // mantém o que tinha
+  }
+}
+
+async function loadSessionUsage(sid: string): Promise<void> {
+  try {
+    const r = await apiGet<{
+      session?: { tokens?: { input?: number; output?: number; reasoning?: number; cache?: { read?: number } } };
+    }>(`/api/sessions/${sid}`);
+    const t = r.session?.tokens;
+    if (t) {
+      usage = {
+        input: t.input ?? 0,
+        output: t.output ?? 0,
+        reasoning: t.reasoning ?? 0,
+        cacheRead: t.cache?.read ?? 0,
+        at: Date.now(),
+      };
+    }
+  } catch {
+    // sessão ainda sem uso registrado
+  }
+}
 
 function el<K extends keyof HTMLElementTagNameMap>(tag: K, cls?: string): HTMLElementTagNameMap[K] {
   const e = document.createElement(tag);
@@ -110,6 +168,10 @@ export async function loadSession(sessionId: string): Promise<void> {
   currentSessionId = sessionId;
   streams.clear();
   chips.clear();
+  usage = null;
+  turnChars = 0;
+  turnT0 = 0;
+  turnSkills.clear();
   if (!messagesEl) return;
   messagesEl.innerHTML = "";
   let msgs: EngineMessage[] = [];
@@ -119,6 +181,8 @@ export async function loadSession(sessionId: string): Promise<void> {
   } catch {
     // motor fora: conversa vazia
   }
+  sessionMsgs = msgs;
+  void loadSessionUsage(sessionId);
   if (msgs.length === 0) {
     const hint = el("div", "empty-hint");
     hint.textContent = "Conversa nova. Mande a primeira mensagem.";
@@ -164,14 +228,23 @@ function appendAssistantMessage(m: EngineMessage): void {
       wrap.appendChild(body);
       renderSegments(body, (part.text as string) ?? "", true);
     } else if (type === "tool") {
-      const call = (part.call ?? {}) as Record<string, unknown>;
+      // shape provado ao vivo (F10.2): name direto na part (não em call)
       const state = (part.state ?? {}) as Record<string, unknown>;
-      const name = (call.name as string) ?? "tool";
+      const input = (state.input ?? {}) as Record<string, unknown>;
+      const call = (part.call ?? undefined) as { name?: string } | undefined;
+      const name = (part.name as string) ?? call?.name ?? "tool";
       const status = (state.status as string) ?? "done";
       const chip = el("span", "tool-chip");
       chip.dataset.status = status;
       chip.textContent = name;
       wrap.appendChild(chip);
+      const sk = skillFromPath(String(input.path ?? input.file ?? ""));
+      if (sk) {
+        const schip = el("span", "tool-chip skill-chip");
+        schip.dataset.status = status;
+        schip.textContent = `skill: ${sk}`;
+        wrap.appendChild(schip);
+      }
     }
   }
 }
@@ -273,12 +346,25 @@ export function handleEvent(evt: BridgeEvent): void {
   switch (evt.type) {
     case "session.execution.started":
       setBusy(true);
+      // novo turno: baseline de uso + relógio + skills zeram
+      turnT0 = Date.now();
+      turnChars = 0;
+      turnSkills.clear();
+      turnBase = usage ? { output: usage.output, reasoning: usage.reasoning } : { output: 0, reasoning: 0 };
       break;
     case "session.execution.succeeded":
     case "session.execution.failed":
     case "session.execution.interrupted":
+      setBusy(false);
+      // fim do turno: sincroniza o histórico bruto (stats: pedidos, TTFT,
+      // tempo, skills do histórico) sem re-renderizar o que já está vivo.
+      // (o motor 2.5.0 emite execution.succeeded; session.idle não apareceu
+      // na captura SSE — fica nos dois casos por segurança)
+      if (currentSessionId) void syncSessionMsgs(currentSessionId);
+      break;
     case "session.idle":
       setBusy(false);
+      if (currentSessionId) void syncSessionMsgs(currentSessionId);
       break;
     case "session.text.started":
       ensureStream(mid);
@@ -286,6 +372,7 @@ export function handleEvent(evt: BridgeEvent): void {
     case "session.text.delta": {
       const s = ensureStream(mid);
       s.text += (d.delta as string) ?? "";
+      turnChars += ((d.delta as string) ?? "").length;
       scheduleRender(s);
       break;
     }
@@ -326,7 +413,40 @@ export function handleEvent(evt: BridgeEvent): void {
       const callId = (d.id as string) ?? "";
       const chipEl = callId ? chips.get(callId) : undefined;
       const name = (d.name as string) || chipEl?.textContent || s.lastTool || "";
-      detectArtifact(s, name, (d.text as string) ?? "");
+      const argsText = (d.text as string) ?? "";
+      detectArtifact(s, name, argsText);
+      // skill em uso: tool lê …skills/<nome>/SKILL.md
+      try {
+        const args = JSON.parse(argsText) as { path?: string; file?: string };
+        const sk = skillFromPath(String(args.path ?? args.file ?? ""));
+        if (sk && !s.activityEl.querySelector(`[data-skill="${CSS.escape(sk)}"]`)) {
+          turnSkills.add(sk);
+          const schip = el("span", "tool-chip skill-chip");
+          schip.dataset.status = "running";
+          schip.dataset.skill = sk;
+          schip.textContent = `skill: ${sk}`;
+          s.activityEl.appendChild(schip);
+        }
+      } catch {
+        // args não-JSON — ignorado
+      }
+      break;
+    }
+    case "session.usage.updated": {
+      const t = (d.tokens ?? {}) as {
+        input?: number;
+        output?: number;
+        reasoning?: number;
+        cache?: { read?: number };
+      };
+      usage = {
+        input: t.input ?? 0,
+        output: t.output ?? 0,
+        reasoning: t.reasoning ?? 0,
+        cacheRead: t.cache?.read ?? 0,
+        at: Date.now(),
+      };
+      turnChars = 0; // chars já estão contabilizados no usage
       break;
     }
     case "session.tool.success":
@@ -504,4 +624,107 @@ function renderFormCards(sid: string, list: FormInfo[]): void {
     formZone.appendChild(card);
   }
   formZone.hidden = list.length === 0;
+}
+
+// ---------- stats da sessão (F10.2) ----------
+
+export interface LiveTokens {
+  output: number;
+  rate: number;
+  elapsed: number;
+}
+
+/** Tokens do turno atual ao vivo: usage cumulativo (baseline no início do
+ *  turno) + estimativa chars/4 do trecho ainda não reportado. */
+export function getLiveTokens(): LiveTokens | null {
+  if (!usage || !turnT0) return null;
+  const est = Math.floor(turnChars / 4);
+  const out = usage.output - turnBase.output + (usage.reasoning - turnBase.reasoning) + est;
+  const elapsed = (Date.now() - turnT0) / 1000;
+  const output = Math.max(0, out);
+  return { output, rate: elapsed > 0.5 ? output / elapsed : 0, elapsed };
+}
+
+export interface SessionStats {
+  turns: number;
+  totalMs: number;
+  lastTTFT: number | null;
+  tokens: { input: number; output: number; reasoning: number; cacheRead: number } | null;
+  skillsTotal: Array<{ name: string; count: number }>;
+  skillsCurrent: string[];
+}
+
+/** Stats da conversa: pedidos, tempo de geração, tokens (usage do motor
+ *  vencendo a soma das mensagens) e skills (leituras de SKILL.md + menções
+ *  no payload; "chamada atual" = turno ao vivo ou último do histórico). */
+export function getSessionStats(): SessionStats {
+  const ordered = [...sessionMsgs].reverse(); // oldest → newest
+  let turns = 0;
+  let totalMs = 0;
+  let lastTTFT: number | null = null;
+  const sums = { input: 0, output: 0, reasoning: 0, cacheRead: 0 };
+  const skillCount = new Map<string, number>();
+  const bump = (n: string): void => skillCount.set(n, (skillCount.get(n) ?? 0) + 1);
+
+  let lastUserIdx = -1;
+  for (let i = 0; i < ordered.length; i++) {
+    if (ordered[i]?.type === "user") lastUserIdx = i;
+  }
+  const historyCurrent = new Set<string>();
+
+  for (let i = 0; i < ordered.length; i++) {
+    const m = ordered[i];
+    if (!m) continue;
+    if (m.type === "user") {
+      turns++;
+      historyCurrent.clear();
+      for (const s of m.payload?.skills ?? []) {
+        if (s.id) {
+          historyCurrent.add(s.id);
+          bump(s.id);
+        }
+      }
+      continue;
+    }
+    if (m.type !== "assistant") continue;
+    const t = m.time ?? {};
+    if (t.created && t.completed) totalMs += t.completed - t.created;
+    if (t.created && t.firstToken) lastTTFT = t.firstToken - t.created;
+    const tk = m.tokens ?? {};
+    sums.input += tk.input ?? 0;
+    sums.output += tk.output ?? 0;
+    sums.reasoning += tk.reasoning ?? 0;
+    sums.cacheRead += tk.cache?.read ?? 0;
+    for (const part of m.content ?? []) {
+      if ((part.type as string) !== "tool") continue;
+      const state = (part.state ?? {}) as Record<string, unknown>;
+      const input = (state.input ?? {}) as Record<string, unknown>;
+      const sk = skillFromPath(String(input.path ?? input.file ?? ""));
+      if (!sk) continue;
+      bump(sk);
+      if (i > lastUserIdx) historyCurrent.add(sk);
+    }
+  }
+
+  // turno ao vivo ainda não está no histórico: soma no total sem double-count
+  // (loadSession limpa turnSkills e o histórico passa a carrying as skills)
+  const totals = new Map(skillCount);
+  for (const s of turnSkills) totals.set(s, (totals.get(s) ?? 0) + 1);
+  const skillsCurrent = turnSkills.size > 0 ? [...turnSkills] : [...historyCurrent];
+  const tokens = usage
+    ? { input: usage.input, output: usage.output, reasoning: usage.reasoning, cacheRead: usage.cacheRead }
+    : turns > 0
+      ? sums
+      : null;
+
+  return {
+    turns,
+    totalMs,
+    lastTTFT,
+    tokens,
+    skillsTotal: [...totals.entries()]
+      .map(([name, count]) => ({ name, count }))
+      .sort((a, b) => b.count - a.count || a.name.localeCompare(b.name)),
+    skillsCurrent,
+  };
 }

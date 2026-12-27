@@ -66,12 +66,19 @@ visium/
 1. **Providers** → cadastre uma URL (`http://127.0.0.1:1234/v1` = LM Studio;
    chave opcional) → **Ativar**.
 2. **Nova conversa** → converse; o modelo sai no seletor do header.
-3. Peça algo rich: *"responda com um cartão `visium` mostrando X"* →
+   A sessão nasce na primeira mensagem (lazy).
+3. **Agentes** → digite `@` no composer para o autocomplete
+   (`@plan …` numa conversa nova = o agente executa a conversa; numa aberta =
+   anexo ao turno). Subagentes também rodam sozinhos via `task()`.
+4. Peça algo rich: *"responda com um cartão `visium` mostrando X"* →
    iframe sandbox com a skin; páginas inteiras viram **artefatos**
    (`workspace/artifacts/*.html`) abertos em painel.
-4. **Skills** → solte `workspace/.opencode/skills/<nome>/SKILL.md` → aparece
+5. **ⓘ no header** → stats da conversa: pedidos, tempo de geração, TTFT,
+   tokens (do uso cumulativo do motor), tok/s ao vivo no header, e skills
+   usadas (total + da chamada atual).
+6. **Skills** → solte `workspace/.opencode/skills/<nome>/SKILL.md` → aparece
    na lista (toggle = mover/desmover pasta).
-5. **Config** → auto-aprovar tudo, trocar skin, ver o motor.
+7. **Config** → auto-aprovar tudo, trocar skin, ver o motor.
 
 ## Notas
 

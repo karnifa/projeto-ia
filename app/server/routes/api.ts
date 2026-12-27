@@ -57,6 +57,7 @@ const routes: Route[] = [
   { method: "GET", pattern: /^\/api\/sessions$/, handler: sessions.list },
   { method: "POST", pattern: /^\/api\/sessions$/, handler: sessions.create },
   { method: "GET", pattern: /^\/api\/sessions\/([^/]+)\/messages$/, handler: sessions.messages },
+  { method: "GET", pattern: /^\/api\/sessions\/([^/]+)$/, handler: sessions.getOne },
   { method: "PATCH", pattern: /^\/api\/sessions\/([^/]+)$/, handler: sessions.rename },
   { method: "DELETE", pattern: /^\/api\/sessions\/([^/]+)$/, handler: sessions.destroy },
   { method: "POST", pattern: /^\/api\/sessions\/([^/]+)\/model$/, handler: sessions.setModel },

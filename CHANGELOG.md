@@ -3,6 +3,44 @@
 Todas as mudanças relevantes do Visium. Formato inspirado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.2.0] — 27/12/2026
+
+### Observabilidade + @autocomplete (pedido do autor)
+
+- **@menção com autocomplete**: digitar `@` abre o dropdown de agentes
+  (filtro por prefixo de id/nome, setas + Enter/Tab completam, Esc fecha,
+  badge primary/subagent). Sem adivinhar nomes.
+- **Stats por conversa** (botão ⓘ no header): pedidos (turnos), tempo total
+  de geração + média, TTFT da última, tokens gerados (saída + raciocínio),
+  entrada e cache read — tokens do uso **cumulativo do motor**
+  (`session.usage.updated` + `GET /api/sessions/{id}`), não estimativa.
+- **Tokens ao vivo**: chip no header durante o processamento
+  (`N tok/s · M tok`) — usage cumulativo − baseline do turno + estimativa
+  chars/4 do trecho em streaming.
+- **Skills**: chip `skill: <nome>` no turno quando uma tool lê
+  `…skills/<nome>/SKILL.md`; no popover, total da conversa (×contagem) e
+  quais estão na chamada atual.
+- Rota nova `GET /api/sessions/{id}` (sessão completa do motor: tokens/cost/time).
+- Fix: tool part no histórico usa `part.name` (não `call.name` — chips de
+  histórico saíam "tool").
+- Sincronização do histórico bruto no fim do turno (`execution.succeeded`;
+  `session.idle` não existe no motor 2.5.0 — captura SSE comprovou).
+- Evidências: `docs/qa/mention-dropdown-1920.png`, `live-tokens-1920.png`,
+  `stats-skills-1920.png`.
+
+### Mapa do motor (probes ao vivo que sustentam tudo acima)
+
+| Contrato | Comportamento |
+|---|---|
+| `POST /api/session {agent}` | executa com o agente (só no creation-time) |
+| `POST prompt {agents:[{name}]}` | anexo ao turno (`Prompt.AgentAttachment`) |
+| `POST prompt {skills:[{id}]}` | anexo (`SkillAttachment`, chave `id`) |
+| `PATCH session {agent}` / `prompt {agent}` | ignorados em silêncio |
+| `session.usage.updated` | uso **cumulativo** da sessão (input/output/reasoning/cache) |
+| `session.step.ended` | tokens por passo + finish |
+| mensagem `time` | `created/firstToken/streamed/completed` (TTFT de graça) |
+| tool part no histórico | `name` direto na part; `state.input.path` |
+
 ## [0.1.1] — 27/12/2026
 
 ### Chamada de agentes por conversa (@menção)

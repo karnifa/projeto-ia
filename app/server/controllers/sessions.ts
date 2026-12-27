@@ -72,6 +72,15 @@ export async function rename(ctx: AppContext, req: IncomingMessage, res: ServerR
   sendJson(res, 200, { ok: true });
 }
 
+/** Sessão completa do motor — tokens acumulados, cost, time (stats da UI). */
+export async function getOne(ctx: AppContext, _req: IncomingMessage, res: ServerResponse, params: string[]): Promise<void> {
+  const r = await ctx.engine.request<{ data?: Record<string, unknown> }>(
+    "GET",
+    `/api/session/${params[0]}`,
+  );
+  sendJson(res, 200, { ok: true, session: r.data ?? null });
+}
+
 export async function messages(ctx: AppContext, _req: IncomingMessage, res: ServerResponse, params: string[]): Promise<void> {
   const r = await ctx.engine.request<{ data?: unknown[] }>("GET", `/api/session/${params[0]}/message`);
   sendJson(res, 200, { ok: true, messages: r.data ?? [] });
