@@ -59,13 +59,22 @@ const state: {
   agents: [],
 };
 
-/** Carrega o inventário de agentes (matcher de @menção no composer). */
-async function loadAgents(): Promise<void> {
+/** Carrega o inventário de agentes (matcher de @menção no composer).
+ *  Cold start: o motor leva ~40-50s e /api/agents responde 502 até lá —
+ *  sem retry o dropdown de @ ficaria vazio (bug reportado pelo autor). */
+let agentsRetryTimer: number | null = null;
+
+async function loadAgents(retry = 0): Promise<void> {
   try {
     const r = await apiGet<{ agents: AgentRef[] }>("/api/agents");
     state.agents = r.agents ?? [];
   } catch {
     state.agents = [];
+  }
+  if (state.agents.length === 0 && retry < 5) {
+    if (agentsRetryTimer !== null) window.clearTimeout(agentsRetryTimer);
+    const delays = [5000, 15000, 30000, 60000, 90000];
+    agentsRetryTimer = window.setTimeout(() => void loadAgents(retry + 1), delays[retry] ?? 90000);
   }
 }
 
@@ -372,11 +381,18 @@ qs("#artifact-close")?.addEventListener("click", closeArtifact);
 
 // ---------- health ----------
 
+let lastEngineState = "";
+
 async function refreshHealth(): Promise<void> {
   try {
     const r = await apiGet<{ engine: { state: string; managed: boolean } }>("/api/health");
     statusChip.textContent = `motor: ${r.engine.state}`;
     statusChip.dataset.state = r.engine.state;
+    // motor ficou ready e os agentes ainda não carregaram → re-checada
+    if (r.engine.state === "ready" && lastEngineState !== "ready" && state.agents.length === 0) {
+      void loadAgents();
+    }
+    lastEngineState = r.engine.state;
   } catch {
     statusChip.textContent = "app offline";
     statusChip.dataset.state = "offline";
@@ -558,8 +574,12 @@ connectEvents((evt) => handleEvent(evt));
 
 async function init(): Promise<void> {
   // @menção: registrado DEPOIS do keydown do composer (ordem dos listeners
-  // garante que Enter primeiro vê o dropdown e não envia)
-  mentionCtl = initMention(input, () => state.agents);
+  // garante que Enter primeiro vê o dropdown e não envia). Se a lista
+  // estiver vazia (cold start), cada detect dispara uma recarga.
+  mentionCtl = initMention(input, () => {
+    if (state.agents.length === 0) void loadAgents();
+    return state.agents;
+  });
   await Promise.all([loadSessions(), loadModels(), loadAgents()]);
   await applySkin();
   refreshHealth();
