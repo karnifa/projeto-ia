@@ -3,7 +3,15 @@
 // ligam-se aqui nas fases F5/F6.
 import { apiGet, apiSend, connectEvents } from "./api.ts";
 import { applySkin, closeArtifact } from "./cards.ts";
-import { initChatView, loadSession, handleEvent, currentSession, appendUserMessage } from "./chat-view.ts";
+import {
+  initChatView,
+  loadSession,
+  handleEvent,
+  currentSession,
+  appendUserMessage,
+  clearCanvas,
+  bindSession,
+} from "./chat-view.ts";
 import { renderProvidersPanel } from "./panels/providers.ts";
 import { renderSkillsPanel } from "./panels/skills.ts";
 import { renderMcpsPanel } from "./panels/mcps.ts";
@@ -27,17 +35,34 @@ interface ModelDefault {
   providerID?: string;
 }
 
+interface AgentRef {
+  id: string;
+  name: string;
+}
+
 const state: {
   sessions: SessionSummary[];
   currentId: string | null;
   models: ModelInfo[];
   defaultModel: ModelDefault | null;
+  agents: AgentRef[];
 } = {
   sessions: [],
   currentId: null,
   models: [],
   defaultModel: null,
+  agents: [],
 };
+
+/** Carrega o inventário de agentes (matcher de @menção no composer). */
+async function loadAgents(): Promise<void> {
+  try {
+    const r = await apiGet<{ agents: AgentRef[] }>("/api/agents");
+    state.agents = r.agents ?? [];
+  } catch {
+    state.agents = [];
+  }
+}
 
 function qs<T extends HTMLElement>(sel: string): T | null {
   return document.querySelector(sel) as T | null;
@@ -109,14 +134,14 @@ async function openSession(id: string): Promise<void> {
   input.focus();
 }
 
-async function newSession(): Promise<void> {
-  try {
-    const r = await apiSend<{ session: SessionSummary }>("POST", "/api/sessions");
-    state.sessions.unshift(r.session);
-    await openSession(r.session.id);
-  } catch (err) {
-    toast(err instanceof Error ? err.message : String(err));
-  }
+/** Lazy (estilo ChatGPT): o canvas limpa e a sessão nasce na 1ª mensagem —
+ *  é assim que "@agente ..." cria a conversa JÁ com o agente executor. */
+function newSession(): void {
+  state.currentId = null;
+  renderSessionList();
+  chatTitle.textContent = "Nova conversa";
+  clearCanvas();
+  input.focus();
 }
 
 async function deleteSession(id: string): Promise<void> {
@@ -199,21 +224,54 @@ modelSelect.addEventListener("change", () => {
 // ---------- composer ----------
 
 async function sendMessage(): Promise<void> {
-  const text = input.value.trim();
-  if (!text) return;
+  const raw = input.value.trim();
+  if (!raw) return;
   input.value = "";
   input.style.height = "auto";
-  appendUserMessage(text);
-  try {
-    const r = await apiSend<{ sessionId: string }>("POST", "/api/chat", {
-      sessionId: state.currentId,
-      text,
-    });
-    if (r.sessionId !== state.currentId) {
-      state.currentId = r.sessionId;
-      await loadSessions();
-      renderSessionList();
+
+  // @menção de agente (F10.1): "@plan responda…" — casa com id ou nome.
+  // Conversa nova → cria a sessão JÁ com o agente (executor da conversa).
+  // Sessão aberta → anexa o agente à mensagem (contexto do turno).
+  let text = raw;
+  let agent: string | null = null;
+  const m = /^@([a-zA-Z][\w-]*)\s*/.exec(raw);
+  if (m) {
+    const hit = state.agents.find(
+      (a) => a.id.toLowerCase() === m[1]?.toLowerCase() || a.name.toLowerCase() === m[1]?.toLowerCase(),
+    );
+    if (hit) {
+      agent = hit.id;
+      text = raw.slice(m[0].length);
     }
+  }
+  if (!text) {
+    toast("@agente exige uma mensagem depois da menção");
+    return;
+  }
+  appendUserMessage(agent ? `@${agent} ${text}` : text);
+  try {
+    // Sessão lazy: o frontend sempre resolve a sessão ANTES do chat — com
+    // sessionId null o controller cairia no lastSessionId (??) e a mensagem
+    // iria parar na conversa anterior (bug achado no teste LAZYOK).
+    let sid = state.currentId;
+    if (!sid) {
+      const created = await apiSend<{ session: SessionSummary }>(
+        "POST",
+        "/api/sessions",
+        agent ? { agent } : {},
+      );
+      sid = created.session.id;
+      state.sessions.unshift(created.session);
+      state.currentId = sid;
+      bindSession(sid); // events do turno nova-sessão não podem ser dropados
+      renderSessionList();
+      if (agent) toast(`agente da conversa: ${agent}`);
+    }
+    await apiSend("POST", "/api/chat", {
+      sessionId: sid,
+      text,
+      agent: agent ?? undefined,
+    });
   } catch (err) {
     toast(err instanceof Error ? err.message : String(err));
   }
@@ -302,7 +360,7 @@ qs("#sidebar-toggle")?.addEventListener("click", () => document.body.classList.t
 qs("#sidebar-close")?.addEventListener("click", () => document.body.classList.remove("sidebar-open"));
 qs("#new-session")?.addEventListener("click", () => {
   showView("chat");
-  void newSession();
+  newSession();
 });
 qs("#artifact-close")?.addEventListener("click", closeArtifact);
 
@@ -354,7 +412,7 @@ initChatView(messagesEl, permZone, formZone, {
 connectEvents((evt) => handleEvent(evt));
 
 async function init(): Promise<void> {
-  await Promise.all([loadSessions(), loadModels()]);
+  await Promise.all([loadSessions(), loadModels(), loadAgents()]);
   await applySkin();
   refreshHealth();
   window.setInterval(refreshHealth, 15_000);

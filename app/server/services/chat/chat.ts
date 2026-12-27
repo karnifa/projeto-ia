@@ -6,6 +6,10 @@ import type { EngineService } from "../engine/engine.ts";
 export interface ChatSendInput {
   sessionId?: string | null;
   text: string;
+  /** @menção no composer: anexa o agente à mensagem (Prompt.AgentAttachment
+   *  {name} — shape provado ao vivo na F10.1). O executor continua sendo o
+   *  agente da sessão; anexar injeta o contexto do agente no turno. */
+  agent?: string | null;
 }
 
 export interface ChatSendResult {
@@ -26,6 +30,8 @@ export async function send(engine: EngineService, input: ChatSendInput): Promise
     sessionId = created.data?.id ?? created.id ?? null;
     if (!sessionId) throw new Error("motor nao criou sessao");
   }
-  await engine.request("POST", `/api/session/${sessionId}/prompt`, { text });
+  const body: Record<string, unknown> = { text };
+  if (input.agent) body.agents = [{ name: input.agent }];
+  await engine.request("POST", `/api/session/${sessionId}/prompt`, body);
   return { sessionId };
 }

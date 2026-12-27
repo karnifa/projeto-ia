@@ -34,6 +34,16 @@ Três degraus — suba apenas quando agregar:
    O Visium detecta e oferece "abrir" em painel cheio (`/api/artifacts/...`).
    Artefato também é HTML autocontido, tokens `--visium-*` disponíveis.
 
+## Agentes
+
+- O composer aceita **@menção**: `@explore investigue …`.
+- Conversa **nova** → o Visium cria a sessão já com o agente (executor da
+  conversa inteira — o motor só aceita agent no creation-time).
+- Conversa **aberta** → o agente vai como anexo (`agents:[{name}]`) na
+  mensagem — contexto extra do turno, executor continua o da sessão.
+- Subagentes (General/Explore) também rodam sozinhos quando o Build delega
+  via `task()`.
+
 ## Ferramentas e permissões
 
 - Permissões são **ask por padrão**; o usuário pode ligar "aprovar tudo" no

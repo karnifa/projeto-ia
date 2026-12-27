@@ -7,7 +7,7 @@ import { sendJson, readBody, fail } from "../lib/http.ts";
 import { send } from "../services/chat/chat.ts";
 
 export async function post(ctx: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const body = await readBody<{ sessionId?: string; text?: string }>(req);
+  const body = await readBody<{ sessionId?: string; text?: string; agent?: string }>(req);
   if (!body?.text?.trim()) {
     fail(res, 400, "text obrigatorio");
     return;
@@ -16,6 +16,7 @@ export async function post(ctx: AppContext, req: IncomingMessage, res: ServerRes
     const result = await send(ctx.engine, {
       sessionId: body.sessionId ?? ctx.state.lastSessionId,
       text: body.text,
+      agent: body.agent,
     });
     ctx.state.lastSessionId = result.sessionId;
     ctx.persist();

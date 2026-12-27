@@ -3,6 +3,20 @@
 Todas as mudanças relevantes do Visium. Formato inspirado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.1.1] — 27/12/2026
+
+### Chamada de agentes por conversa (@menção)
+
+Investigação ao vivo no motor (5 probes) fechou o mapa: agent só é aceito
+**no creation-time da sessão** (`POST /api/session {agent}` — PATCH e campo
+`agent` no prompt são ignorados em silêncio); o prompt aceita
+`agents:[{name}]` como **anexo** (`Prompt.AgentAttachment`).
+
+- Composer: `@plan responda…` — conversa nova cria a sessão já com o agente;
+  sessão aberta anexa o agente à mensagem.
+- `/api/sessions` aceita `{agent}`; `/api/chat` aceita `{agent}` (anexo).
+- Painel Agentes documenta a chamada; brain (AGENTS.md) ganha a seção.
+
 ## [0.1.0] — 27/12/2026
 
 Primeira build completa: do spike ao app funcional com QA.

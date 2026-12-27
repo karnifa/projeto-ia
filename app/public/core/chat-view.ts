@@ -82,6 +82,30 @@ export function currentSession(): string | null {
   return currentSessionId;
 }
 
+/** (Re)binda o renderer a uma sessão sem recarregar o canvas — usado quando
+ *  a sessão nasce preguiçosa na 1ª mensagem (events senão seriam dropados
+ *  pelo filtro de currentSessionId). */
+export function bindSession(id: string): void {
+  currentSessionId = id;
+  streams.clear();
+  chips.clear();
+}
+
+/** Canvas vazio (Nova conversa lazy — a sessão nasce na 1ª mensagem,
+ *  carrying o @agente da menção se houver). */
+export function clearCanvas(): void {
+  currentSessionId = null;
+  streams.clear();
+  chips.clear();
+  if (!messagesEl) return;
+  messagesEl.innerHTML = "";
+  const hint = el("div", "empty-hint");
+  hint.textContent = "Conversa nova. Mande a primeira mensagem.";
+  messagesEl.appendChild(hint);
+  if (permZone) permZone.hidden = true;
+  if (formZone) formZone.hidden = true;
+}
+
 export async function loadSession(sessionId: string): Promise<void> {
   currentSessionId = sessionId;
   streams.clear();

@@ -28,7 +28,10 @@ export async function renderAgentsPanel(body: HTMLElement): Promise<void> {
 
   const hint = document.createElement("p");
   hint.className = "panel-note";
-  hint.textContent = "Agentes do brain dedicado. Subagentes são disparados pelo Build via task().";
+  hint.textContent =
+    "Como chamar: digite @<id> no composer (ex.: @explore investigue…). " +
+    "Conversa nova → o agente passa a executar a conversa inteira; conversa aberta → o agente é " +
+    "anexado à mensagem. Subagentes também são disparados pelo Build via task().";
   body.appendChild(hint);
 
   const list = document.createElement("div");

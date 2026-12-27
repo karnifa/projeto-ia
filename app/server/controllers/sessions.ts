@@ -36,12 +36,13 @@ export async function list(ctx: AppContext, _req: IncomingMessage, res: ServerRe
 }
 
 export async function create(ctx: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
-  const body = await readBody<{ title?: string }>(req);
-  const r = await ctx.engine.request<{ data?: EngineSession }>(
-    "POST",
-    "/api/session",
-    body?.title ? { title: body.title } : {},
-  );
+  const body = await readBody<{ title?: string; agent?: string }>(req);
+  // agent: executor da conversa (provado na F10.1 — só no creation-time;
+  // PATCH do motor ignora agent em silêncio)
+  const init: Record<string, unknown> = {};
+  if (body?.title) init.title = body.title;
+  if (body?.agent) init.agent = body.agent;
+  const r = await ctx.engine.request<{ data?: EngineSession }>("POST", "/api/session", init);
   const s = r.data;
   if (!s?.id) {
     fail(res, 502, "motor nao criou sessao");
