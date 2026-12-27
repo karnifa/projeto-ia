@@ -68,6 +68,16 @@ As cinco queixas, todas atacadas com **o TUI do OpenCode como especificação**
 - Evidências: `docs/qa/f11-strip-*.png`, `f11-question-card-*.png`,
   `f11-transcript-*.png`, `f11-mobile-390-*.png`.
 
+### Registro do autor (pedido: "registra tudo no arquivo")
+
+- `docs/06-registro.md`: **tudo o que foi pedido e tudo o que foi feito** —
+  pedidos R1–R6 (ideia original → os cinco pós-entrega → os dois bugs
+  reportados → a reclamação de qualidade → o registro), fases F0–F11 com
+  commits, bugs (reportado → causa raiz → correção), mapa do motor (todos os
+  contratos provados ao vivo), decisões técnicas com o porquê, operações
+  (subir/encerrar/armadilhas PS 5.1), estado atual e fase 2 mapeada.
+  Indexado no README.
+
 ## [0.2.1] — 27/12/2026
 
 ### Tool `question` invisível (bug reportado pelo autor)

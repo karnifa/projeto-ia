@@ -58,6 +58,9 @@ visium/
 | `docs/01-design.md` | design aprovado (contratos §8, QA gate §14) |
 | `docs/02-arquitetura.md` | Parte I: spike F0 · Parte II: arquitetura final |
 | `docs/03-skins.md` | criar skins (token catalog + mecânica) |
+| `docs/04-code-review.md` | review frio F10 (0 critical, 4 major, backlog) |
+| `docs/05-relatorio-final.md` | relatório consolidado v0.1.0 |
+| `docs/06-registro.md` | **o registro do autor**: tudo que foi pedido e tudo que foi feito, com commits e evidências |
 | `docs/plano-implementacao.md` | fases F0–F10 |
 | `CHANGELOG.md` | o que mudou em cada fase |
 
