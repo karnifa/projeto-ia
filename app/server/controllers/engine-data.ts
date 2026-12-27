@@ -1,0 +1,68 @@
+// Visium — controller: dados do motor (models, skills, MCPs, agents).
+// Passthrough fino: o shape bruto fica num só lugar (design §8.10 — camada
+// anti-experimental: se o motor mudar de shape, só aqui muda).
+import type { IncomingMessage, ServerResponse } from "node:http";
+import type { AppContext } from "../lib/context.ts";
+import { sendJson, readBody, fail } from "../lib/http.ts";
+
+export async function models(ctx: AppContext, _req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const [m, d] = await Promise.all([
+    ctx.engine.request<{ data?: Array<{ id: string; providerID: string; name?: string }> }>("GET", "/api/model"),
+    ctx.engine.request<{ data?: { id?: string } }>("GET", "/api/model/default"),
+  ]);
+  sendJson(res, 200, { ok: true, models: m.data ?? [], default: d.data?.id ?? null });
+}
+
+export async function skills(ctx: AppContext, _req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const r = await ctx.engine.request<{ data?: Array<Record<string, unknown>> }>("GET", "/api/skill");
+  const list = (r.data ?? []).map((s) => ({
+    id: s.id,
+    name: s.name,
+    description: s.description,
+    path: s.path,
+  }));
+  sendJson(res, 200, { ok: true, skills: list });
+}
+
+export async function mcpList(ctx: AppContext, _req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const r = await ctx.engine.request<{ data?: Array<Record<string, unknown>> }>("GET", "/api/mcp");
+  sendJson(res, 200, { ok: true, servers: r.data ?? [] });
+}
+
+export async function mcpAdd(ctx: AppContext, req: IncomingMessage, res: ServerResponse, params: string[]): Promise<void> {
+  const name = params[0];
+  const body = await readBody<Record<string, unknown>>(req);
+  if (!body || !body.type) {
+    fail(res, 400, "config do MCP obrigatoria (type: remote|local)");
+    return;
+  }
+  await ctx.engine.request("PUT", `/api/experimental/mcp/${name}`, { config: body });
+  sendJson(res, 201, { ok: true, server: name });
+}
+
+export async function mcpRemove(ctx: AppContext, _req: IncomingMessage, res: ServerResponse, params: string[]): Promise<void> {
+  await ctx.engine.request("DELETE", `/api/experimental/mcp/${params[0]}`);
+  sendJson(res, 200, { ok: true });
+}
+
+export async function mcpConnect(ctx: AppContext, _req: IncomingMessage, res: ServerResponse, params: string[]): Promise<void> {
+  await ctx.engine.request("POST", `/api/experimental/mcp/${params[0]}/connect`);
+  sendJson(res, 200, { ok: true });
+}
+
+export async function mcpDisconnect(ctx: AppContext, _req: IncomingMessage, res: ServerResponse, params: string[]): Promise<void> {
+  await ctx.engine.request("POST", `/api/experimental/mcp/${params[0]}/disconnect`);
+  sendJson(res, 200, { ok: true });
+}
+
+export async function agents(ctx: AppContext, _req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const r = await ctx.engine.request<{ data?: Array<Record<string, unknown>> }>("GET", "/api/agent");
+  const list = (r.data ?? []).map((a) => ({
+    id: a.id,
+    name: a.name,
+    description: a.description,
+    mode: a.mode,
+    hidden: a.hidden ?? false,
+  }));
+  sendJson(res, 200, { ok: true, agents: list.filter((a) => !a.hidden) });
+}
