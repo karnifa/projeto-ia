@@ -83,6 +83,11 @@ visium/
 ## Notas
 
 - **Senha do motor**: rotativa, parseada do stdout — nada pra configurar.
+- **Encerrar o Visium**: pelo `Start-Visium.cmd` o Ctrl+C derruba app + motor
+  juntos (o motor é filho do app). Headless, mate a árvore da porta:
+  `Get-NetTCPConnection -LocalPort 4310 -State Listen | Select -Expand OwningProcess -Unique | ForEach { taskkill /PID $_ /T /F }`
+  — e a **regra é: sempre encerrar após tarefas/sessões de teste** (o app
+  headless sobe com `Win32_Process Create`, senão morre junto com o shell).
 - **Leaks conhecidos** (aceitos com visibilidade): `Documents/opencode.json`
   ancestral entra no config (providers = benefício, 8 MCPs = imposto, tudo
   visível no painel MCPs); `~/.agents/skills` home-level aparece como

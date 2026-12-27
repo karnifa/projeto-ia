@@ -5,6 +5,22 @@ Todas as mudanças relevantes do Visium. Formato inspirado em
 
 ## [0.2.0] — 27/12/2026
 
+### Durante a verificação (bugs achados nos testes ao vivo)
+
+- Filtro do dropdown casava a **descrição** (`@ex` listava os 4 agentes
+  porque "executes" continha "ex") → agora só prefixo de id/nome.
+- Soma de skills no popover podia **double-countar** (histórico + turno ao
+  vivo) → turno ao vivo soma no total sem tocar o histórico.
+- Chip live piscava `0.0 tok/s` no primeiro tick → só aparece após 0.8s
+  com output > 0.
+- `Pedidos` só atualizava no reload → sync do histórico bruto a cada
+  `session.execution.succeeded` (`session.idle` não existe no motor 2.5.0 —
+  a captura SSE provou; fica nos dois casos por segurança).
+- `loadAgents` sem retry morria no 502 do cold start (app abre o browser
+  antes do motor bindar) → retry 5/15/30/60/90s + re-checada no health
+  ready + nudge no detect do dropdown (**bug reportado pelo autor**:
+  `@Plan` não aparecia).
+
 ### Observabilidade + @autocomplete (pedido do autor)
 
 - **@menção com autocomplete**: digitar `@` abre o dropdown de agentes
