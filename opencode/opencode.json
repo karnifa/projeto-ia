@@ -1,0 +1,85 @@
+{
+    "$schema":  "https://opencode.ai/config.json",
+    "model":  "basalt/qwen4",
+    "providers":  {
+                      "basalt":  {
+                                     "name":  "Basalt (local)",
+                                     "package":  "@opencode/ai/providers/openai-compatible",
+                                     "settings":  {
+                                                      "baseURL":  "http://127.0.0.1:8090/v1"
+                                                  },
+                                     "models":  {
+                                                    "qwen4":  {
+                                                                  "name":  "Qwen4 35B-A3B",
+                                                                  "modelID":  "Qwen4-35B-A3B-NVFP4.basalt",
+                                                                  "capabilities":  {
+                                                                                       "tools":  true,
+                                                                                       "input":  [
+                                                                                                     "text",
+                                                                                                     "image"
+                                                                                                 ],
+                                                                                       "output":  [
+                                                                                                      "text"
+                                                                                                  ]
+                                                                                   },
+                                                                  "limit":  {
+                                                                                "context":  500000,
+                                                                                "output":  8192
+                                                                            }
+                                                              },
+                                                    "qwen4-uncensored":  {
+                                                                             "name":  "Qwen4 35B-A3B Uncensored",
+                                                                             "modelID":  "Qwen4-35B-A3B-Uncensored-NVFP4.basalt",
+                                                                             "capabilities":  {
+                                                                                                  "tools":  true,
+                                                                                                  "input":  [
+                                                                                                                "text",
+                                                                                                                "image"
+                                                                                                            ],
+                                                                                                  "output":  [
+                                                                                                                 "text"
+                                                                                                             ]
+                                                                                              },
+                                                                             "limit":  {
+                                                                                           "context":  500000,
+                                                                                           "output":  8192
+                                                                                       }
+                                                                         },
+                                                    "mistral5":  {
+                                                                     "name":  "Mistral 5 Nano",
+                                                                     "modelID":  "Mistral-5-Nano-Preview-MXFP4.basalt",
+                                                                     "capabilities":  {
+                                                                                          "tools":  true,
+                                                                                          "input":  [
+                                                                                                        "text"
+                                                                                                    ],
+                                                                                          "output":  [
+                                                                                                         "text"
+                                                                                                     ]
+                                                                                      },
+                                                                     "limit":  {
+                                                                                   "context":  500000,
+                                                                                   "output":  8192
+                                                                               }
+                                                                 },
+                                                    "muse-glimmer":  {
+                                                                         "name":  "Muse Glimmer 1.5 30B",
+                                                                         "modelID":  "Muse-Glimmer-1.5-30B-STQ-3.00bpw-Attn3.50.basalt",
+                                                                         "capabilities":  {
+                                                                                              "tools":  true,
+                                                                                              "input":  [
+                                                                                                            "text"
+                                                                                                        ],
+                                                                                              "output":  [
+                                                                                                             "text"
+                                                                                                         ]
+                                                                                          },
+                                                                         "limit":  {
+                                                                                       "context":  500000,
+                                                                                       "output":  8192
+                                                                                   }
+                                                                     }
+                                                }
+                                 }
+                  }
+}

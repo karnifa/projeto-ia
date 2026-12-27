@@ -1,0 +1,43 @@
+// Visium — estado fino da UI (data/visium.json).
+// O motor OpenCode é a fonte de verdade de conversas/modelos/config;
+// aqui só o que é do próprio Visium: portas, skin ativa, última conversa.
+import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+export interface VisiumState {
+  ports: { app: number; engine: number };
+  activeSkin: string;
+  lastSessionId: string | null;
+}
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
+const STATE_FILE = join(ROOT, "data", "visium.json");
+
+const DEFAULTS: VisiumState = {
+  ports: { app: 4310, engine: 4311 },
+  activeSkin: "neon-minimal",
+  lastSessionId: null,
+};
+
+export function projectRoot(): string {
+  return ROOT;
+}
+
+export function loadState(): VisiumState {
+  try {
+    const raw = JSON.parse(readFileSync(STATE_FILE, "utf8")) as Partial<VisiumState>;
+    return {
+      ports: { ...DEFAULTS.ports, ...raw.ports },
+      activeSkin: raw.activeSkin ?? DEFAULTS.activeSkin,
+      lastSessionId: raw.lastSessionId ?? null,
+    };
+  } catch {
+    return structuredClone(DEFAULTS);
+  }
+}
+
+export function saveState(state: VisiumState): void {
+  mkdirSync(dirname(STATE_FILE), { recursive: true });
+  writeFileSync(STATE_FILE, JSON.stringify(state, null, 2), "utf8");
+}

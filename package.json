@@ -1,0 +1,14 @@
+{
+  "name": "visium",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Plano de controle web sobre um OpenCode dedicado — conversas, providers, skills, MCPs e agentes.",
+  "scripts": {
+    "start": "node app/server/index.ts",
+    "dev": "node --watch app/server/index.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  }
+}
