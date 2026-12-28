@@ -1,0 +1,137 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Visium</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/styles/base.css">
+  <link id="skin-css" rel="stylesheet" href="/skins/neon-minimal/tokens.css">
+</head>
+<body>
+  <a class="skip-link" href="#view-chat">pular para o conteúdo</a>
+
+  <div class="shell">
+    <!-- ======== SIDEBAR: conversas + navegação ======== -->
+    <aside class="sidebar" id="sidebar" aria-label="Sidebar">
+      <div class="sidebar-brand">
+        <span class="brand-mark" aria-hidden="true"></span>
+        <span class="brand-name">Visium</span>
+        <button class="icon-btn sidebar-close" id="sidebar-close" type="button" aria-label="Fechar menu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <button class="new-session" id="new-session" type="button">
+        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+        Nova conversa
+      </button>
+
+      <button class="new-session" id="new-plan" type="button">Novo plano</button>
+
+      <div class="sidebar-sessions" id="session-list" aria-label="Conversas">
+        <p class="empty-hint">Nenhuma conversa ainda.<br>Crie a primeira.</p>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="Navegação principal">
+        <button type="button" data-view="chat" aria-current="page">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          Conversas
+        </button>
+        <button type="button" data-view="providers">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 3 14h9l-1 8 10-12h-9l1-8z"/></svg>
+          Providers
+        </button>
+        <button type="button" data-view="skills">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.9 5.8L20 12l-6.1 3.2L12 21l-1.9-5.8L4 12l6.1-3.2z"/></svg>
+          Skills
+        </button>
+        <button type="button" data-view="mcps">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/></svg>
+          MCPs
+        </button>
+        <button type="button" data-view="agents">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          Agentes
+        </button>
+        <button type="button" data-view="config">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg>
+          Config
+        </button>
+      </nav>
+    </aside>
+
+    <!-- ======== MAIN ======== -->
+    <main class="main">
+      <header class="main-header">
+        <button class="icon-btn sidebar-toggle" id="sidebar-toggle" type="button" aria-label="Abrir menu">
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 6h18M3 12h18M3 18h18"/></svg>
+        </button>
+        <h1 class="header-title" id="chat-title">Visium</h1>
+        <label class="visually-hidden" for="model-select">Modelo</label>
+        <select class="model-select" id="model-select"></select>
+        <button
+          class="stats-strip"
+          id="stats-strip"
+          type="button"
+          aria-label="Estatísticas da conversa"
+          title="Estatísticas da conversa — clique para detalhes"
+        >
+          …
+        </button>
+        <span class="status-chip" id="engine-status" role="status">motor: …</span>
+        <div class="stats-pop" id="stats-pop" role="dialog" aria-label="Estatísticas da conversa" hidden></div>
+      </header>
+
+      <!-- VIEW: chat -->
+      <section class="view view-chat" id="view-chat" aria-label="Conversa">
+        <div class="messages" id="messages">
+          <div class="onboarding" id="onboarding">
+            <h2>Bem-vindo ao Visium</h2>
+            <p>O plano de controle do seu OpenCode dedicado.</p>
+            <ol>
+              <li>Cadastre um provider (URL + chave, se tiver) em
+                <button class="link-btn" type="button" data-goto="providers">Providers</button>.</li>
+              <li>Crie uma conversa — cada conversa é uma sessão do motor.</li>
+              <li>Converse. As respostas podem vir em cartões HTML-rich.</li>
+            </ol>
+            <p class="onboarding-status">Status: <span id="boot-status">verificando…</span></p>
+          </div>
+        </div>
+
+        <div class="perm-zone" id="perm-zone" hidden aria-label="Permissões pendentes"></div>
+        <div class="perm-zone" id="form-zone" hidden aria-label="Formulários pendentes"></div>
+
+        <footer class="composer">
+          <label class="visually-hidden" for="composer-input">Mensagem</label>
+          <textarea id="composer-input" rows="1" placeholder="Mensagem para o Visium… (@agente chama um agente)"></textarea>
+          <button class="send-btn" id="composer-send" type="button" aria-label="Enviar mensagem">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 2 11 13"/><path d="M22 2 15 22l-4-9-9-4z"/></svg>
+          </button>
+        </footer>
+      </section>
+
+      <!-- VIEW: painéis (providers/skills/mcp/agents/config) — F5/F6 -->
+      <section class="view view-panel" id="view-panel" aria-label="Painel" hidden>
+        <div class="panel-inner">
+          <h2 id="panel-title">Painel</h2>
+          <div id="panel-body" class="panel-body"></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- ======== PAINEL DE ARTEFATOS (degrau 2) ======== -->
+  <dialog class="artifact-panel" id="artifact-panel" aria-label="Artefato">
+    <div class="artifact-header">
+      <span class="artifact-title">Artefato</span>
+      <button class="icon-btn artifact-close-btn" id="artifact-close" type="button" aria-label="Fechar artefato">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
+      </button>
+    </div>
+    <iframe class="artifact-frame" id="artifact-frame" sandbox="allow-scripts" title="Artefato"></iframe>
+  </dialog>
+
+  <script type="module" src="/core/app.ts"></script>
+</body>
+</html>

@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>QA — artefato de teste</title>
+  <link rel="stylesheet" href="/skins/neon-minimal/tokens.css">
+  <style>
+    body {
+      margin: 0; padding: 32px;
+      font-family: var(--visium-font-ui, system-ui);
+      background: var(--visium-bg, #0f0f23);
+      color: var(--visium-text, #e2e8f0);
+    }
+    h1 { font-size: var(--visium-text-xl, 1.5rem); margin: 0 0 8px; }
+    p { color: var(--visium-text-muted); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-top: 24px; }
+    .stat {
+      background: var(--visium-card, #16162a);
+      border: 1px solid var(--visium-border, #27273b);
+      border-radius: var(--visium-radius-md, 12px);
+      padding: 20px;
+    }
+    .stat b { display: block; font-size: 1.6rem; color: var(--visium-accent, #a78bfa); }
+    .stat span { color: var(--visium-text-dim); font-size: 0.8rem; }
+  </style>
+</head>
+<body>
+  <h1>Artefato de QA</h1>
+  <p>Painel overlay servido em <code>/api/artifacts/qa-test.html</code> — tokens da skin aplicados via <code>/skins/neon-minimal/tokens.css</code>.</p>
+  <div class="grid">
+    <div class="stat"><b>4310</b><span>porta do app</span></div>
+    <div class="stat"><b>4311</b><span>porta do motor</span></div>
+    <div class="stat"><b>23</b><span>modelos no catálogo</span></div>
+    <div class="stat"><b>F9</b><span>gate de entrega</span></div>
+  </div>
+</body>
+</html>

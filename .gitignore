@@ -1,0 +1,16 @@
+# runtime (state fino, logs, db do motor)
+data/
+
+# deps (zero hoje; à prova de futuro)
+node_modules/
+
+# QA
+.playwright-mcp/
+
+# sistema
+*.log
+Thumbs.db
+.DS_Store
+
+# Instruções locais de agentes do Visium
+workspace/.opencode/opencode.json
