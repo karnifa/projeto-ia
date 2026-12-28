@@ -1,0 +1,238 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fiat Toro 2017 — Kit de estreia</title>
+<style>
+body{--bg:var(--visium-bg,#0f0f23);--surface:var(--visium-surface,#15152b);--card:var(--visium-card,#16162a);--text:var(--visium-text,#e2e8f0);--muted:var(--visium-text-muted,#94a3b8);--dim:var(--visium-text-dim,#64748b);--accent:var(--visium-accent,#a78bfa);--success:var(--visium-success,#34d399);--warning:var(--visium-warning,#fbbf24);--border:var(--visium-border,#27273b);--bst:var(--visium-border-strong,#3b3b5c);--rsm:var(--visium-radius-sm,8px);--rmd:var(--visium-radius-md,12px);--rpl:var(--visium-radius-pill,999px);--fui:var(--visium-font-ui,"Space Grotesk",system-ui,sans-serif);--fmo:var(--visium-font-mono,"JetBrains Mono",ui-monospace,monospace)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--text);font-family:var(--fui);font-size:15px;line-height:1.55}
+.wrap{max-width:920px;margin:0 auto;padding:32px 20px 72px}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+header{padding-bottom:24px;border-bottom:1px solid var(--border)}
+.kicker{display:inline-block;font-family:var(--fmo);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);border:1px solid var(--bst);border-radius:var(--rpl);padding:3px 10px;margin-bottom:12px}
+h1{margin:0 0 6px;font-size:1.65rem;letter-spacing:-.02em;line-height:1.2}
+.sub{color:var(--muted);font-size:.93rem}
+.sub b{color:var(--text);font-weight:600}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin:24px 0}
+.stat{background:var(--card);border:1px solid var(--border);border-radius:var(--rmd);padding:16px}
+.stat .big{font-family:var(--fmo);font-size:1.3rem;color:var(--accent);line-height:1.25}
+.stat .lbl{font-size:.8rem;color:var(--muted);margin-top:4px}
+.sec{margin-top:40px}
+.slabel{font-family:var(--fmo);font-size:.72rem;letter-spacing:.12em;text-transform:uppercase;color:var(--accent);margin-bottom:4px}
+h2{margin:0 0 6px;font-size:1.25rem;letter-spacing:-.01em}
+.snote{font-size:.85rem;color:var(--muted);margin:0 0 16px}
+.parts{display:grid;grid-template-columns:repeat(auto-fit,minmax(330px,1fr));gap:12px}
+.part{background:var(--card);border:1px solid var(--border);border-radius:var(--rmd);padding:16px;display:flex;flex-direction:column;gap:8px}
+.part.bonus{border-style:dashed}
+.top{display:flex;align-items:flex-start;gap:8px}
+.num{font-family:var(--fmo);font-size:.72rem;color:var(--accent);border:1px solid var(--bst);border-radius:var(--rsm);padding:2px 7px;flex:none;margin-top:2px}
+.pname{font-weight:600;font-size:.97rem;line-height:1.3}
+.tag{display:inline-block;font-size:.64rem;font-weight:600;text-transform:uppercase;letter-spacing:.06em;padding:2px 8px;border-radius:var(--rpl);background:color-mix(in srgb,var(--warning) 16%,transparent);color:var(--warning);margin-left:6px;vertical-align:1px}
+.part.bonus .tag{background:color-mix(in srgb,var(--success) 16%,transparent);color:var(--success)}
+.pain{font-size:.84rem;color:var(--muted)}
+.meta{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:auto;padding-top:8px}
+.chip{font-family:var(--fmo);font-size:.72rem;color:var(--dim);border:1px solid var(--border);border-radius:var(--rpl);padding:2px 8px;white-space:nowrap}
+.price{font-family:var(--fmo);font-size:.82rem;color:var(--accent);white-space:nowrap}
+.dots{display:inline-flex;gap:4px;align-items:center}
+.dots i{width:7px;height:7px;border-radius:50%;background:var(--bst)}
+.dots i.on{background:var(--accent)}
+.links{display:flex;flex-wrap:wrap;gap:6px}
+.lnk{font-size:.74rem;color:var(--muted);border:1px solid var(--border);border-radius:var(--rpl);padding:3px 10px}
+.lnk:hover{color:var(--accent);border-color:var(--bst);text-decoration:none}
+.legend{font-size:.78rem;color:var(--dim);margin-top:12px}
+.check{display:grid;gap:8px}
+.step{display:flex;gap:12px;align-items:flex-start;background:var(--card);border:1px solid var(--border);border-radius:var(--rmd);padding:12px 16px;cursor:pointer}
+.step:hover{border-color:var(--bst)}
+.step input{margin:4px 0 0;accent-color:var(--accent);width:15px;height:15px;flex:none}
+.stxt{font-size:.88rem}
+.stxt b{color:var(--text)}
+.step.done .stxt{color:var(--dim)}
+.step.done .stxt b{color:var(--muted)}
+.prog{font-family:var(--fmo);font-size:.78rem;color:var(--dim);margin-top:10px}
+.rules{display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.rule{background:var(--card);border:1px solid var(--border);border-radius:var(--rmd);padding:16px}
+.rule h3{margin:0 0 6px;font-size:.95rem}
+.rule p{margin:0;font-size:.84rem;color:var(--muted)}
+h3.sh{margin:24px 0 8px;font-size:1rem}
+table.mats{width:100%;border-collapse:collapse;font-size:.84rem}
+.mats th{font-family:var(--fmo);font-size:.7rem;text-transform:uppercase;letter-spacing:.08em;color:var(--dim);text-align:left;padding:6px 10px;border-bottom:1px solid var(--bst)}
+.mats td{padding:8px 10px;border-bottom:1px solid var(--border);vertical-align:top}
+.mats td:first-child{font-weight:600;white-space:nowrap}
+.mats td:last-child{color:var(--muted)}
+.flow{background:var(--surface);border:1px solid var(--border);border-radius:var(--rmd);padding:16px;font-size:.86rem;color:var(--muted);margin-top:16px}
+.flow b{color:var(--text)}
+.conta{background:var(--card);border:1px solid var(--border);border-radius:var(--rmd);padding:8px 16px}
+.crow{display:flex;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px solid var(--border);font-size:.88rem}
+.crow:last-child{border-bottom:0}
+.ck{color:var(--muted)}
+.cv{font-family:var(--fmo);font-size:.82rem;color:var(--accent);text-align:right;white-space:nowrap}
+footer{margin-top:48px;padding-top:20px;border-top:1px solid var(--border);font-size:.78rem;color:var(--dim);line-height:1.7}
+@media print{body{background:#fff;color:#111}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header>
+  <span class="kicker">Kit de estreia · impressão 3D</span>
+  <h1>Fiat Toro 2017 — as peças que valem dinheiro</h1>
+  <p class="sub">Pré-facelift (2016–2020) · máquina prevista: <b>Elegoo Centauri Carbon</b> · benchmark de mercado: <b>Remolde</b>, que já reproduz 51 peças da Toro por encomenda</p>
+</header>
+
+<div class="stats">
+  <div class="stat"><div class="big">51</div><div class="lbl">peças da Toro já impressas sob encomenda — a demanda do seu modelo está provada</div></div>
+  <div class="stat"><div class="big">R$60–400</div><div class="lbl">por peça reproduzida; a Fiat vende só o conjunto completo, R$120–400+</div></div>
+  <div class="stat"><div class="big">+Renegade</div><div class="lbl">mesma plataforma: itens internos servem nos dois — um catálogo, duas comunidades</div></div>
+</div>
+
+<section class="sec">
+  <div class="slabel">01 · catálogo</div>
+  <h2>7 peças para validar</h2>
+  <p class="snote">Preços ancorados na Remolde e em anúncios do Mercado Livre (dez/2026). Cada card traz links de referência visual da peça.</p>
+  <div class="parts">
+
+  <div class="part">
+    <div class="top"><span class="num">01</span><div><span class="pname">Aleta do difusor de ar do painel</span><span class="tag">defeito conhecido</span></div></div>
+    <div class="pain">O pino da lâmina tem poucos milímetros, seca sob o sol do painel e parte — e a Fiat vende só o difusor completo (R$120–400). Imprima a aleta com o pino reforçado onde o original quebra.</div>
+    <div class="meta"><span class="chip">ASA · 8 g</span><span class="price">R$ 60–200</span><span class="dots"><i class="on"></i><i></i><i></i></span></div>
+    <div class="links">
+      <a class="lnk" href="https://remolde.ct.ms/pecas/aleta-do-difusor-de-ar-do-painel-fiat-toro-2016-2024/" target="_blank" rel="noopener">📄 referência da peça</a>
+      <a class="lnk" href="https://www.youtube.com/watch?v=wjouWGKRIUI" target="_blank" rel="noopener">▶ como quebra no Toro</a>
+    </div>
+  </div>
+
+  <div class="part">
+    <div class="top"><span class="num">02</span><div><span class="pname">Botão do ar-condicionado</span><span class="tag">defeito conhecido</span></div></div>
+    <div class="pain">Botão e manopla do painel soltam ou racham. O painel digital do Volcano difere do manual — confirme a versão no seu carro antes de modelar.</div>
+    <div class="meta"><span class="chip">PETG · 10 g</span><span class="price">R$ 60–150</span><span class="dots"><i class="on"></i><i></i><i></i></span></div>
+    <div class="links">
+      <a class="lnk" href="https://remolde.ct.ms/pecas/botao-do-painel-do-ar-condicionado-fiat-toro-2016-2024/" target="_blank" rel="noopener">📄 referência da peça</a>
+    </div>
+  </div>
+  <div class="part">
+    <div class="top"><span class="num">03</span><div><span class="pname">Gancho do quebra-sol</span></div></div>
+    <div class="pain">Quebra no estalo do fecho. Três gramas de plástico que valem R$60–150 — a venda mais fácil do kit.</div>
+    <div class="meta"><span class="chip">PETG · 3 g</span><span class="price">R$ 60–150</span><span class="dots"><i class="on"></i><i></i><i></i></span></div>
+    <div class="links">
+      <a class="lnk" href="https://remolde.ct.ms/pecas/gancho-do-quebra-sol-fiat-toro-2016-2024/" target="_blank" rel="noopener">📄 referência da peça</a>
+    </div>
+  </div>
+
+  <div class="part">
+    <div class="top"><span class="num">04</span><div><span class="pname">Maçaneta interna da porta</span><span class="tag">defeito conhecido</span></div></div>
+    <div class="pain">Racha ou sai do encaixe com força. Peça de esforço: ASA ou PETG, sem aventura de material.</div>
+    <div class="meta"><span class="chip">ASA · 40 g</span><span class="price">R$ 150–400</span><span class="dots"><i class="on"></i><i class="on"></i><i></i></span></div>
+    <div class="links">
+      <a class="lnk" href="https://remolde.ct.ms/pecas/macaneta-interna-da-porta-fiat-toro-2016-2024/" target="_blank" rel="noopener">📄 referência da peça</a>
+    </div>
+  </div>
+
+  <div class="part">
+    <div class="top"><span class="num">05</span><div><span class="pname">Trava do apoio de braço (tampa do console)</span></div></div>
+    <div class="pain">Console é ponto fraco conhecido da Toro. O ML já vende a tampa 2016–2021 — a demanda está visível em anúncio.</div>
+    <div class="meta"><span class="chip">PETG/ASA · 30 g</span><span class="price">R$ 150–400</span><span class="dots"><i class="on"></i><i class="on"></i><i></i></span></div>
+    <div class="links">
+      <a class="lnk" href="https://remolde.ct.ms/pecas/trava-do-apoio-de-braco-fiat-toro-2016-2024/" target="_blank" rel="noopener">📄 referência da peça</a>
+      <a class="lnk" href="https://lista.mercadolivre.com.br/console-apoio-de-braco-toro" target="_blank" rel="noopener">🛒 anúncios no ML</a>
+    </div>
+  </div>
+  <div class="part">
+    <div class="top"><span class="num">06</span><div><span class="pname">Engrenagem de atuador — vidro, retrovisor, trava</span><span class="tag">defeito conhecido</span></div></div>
+    <div class="pain">O dente racha e a concessionária vende o conjunto inteiro. Peça de precisão — seu cliente fixo é o auto elétrico, que esbarram nisso toda semana.</div>
+    <div class="meta"><span class="chip">ASA · 15 g</span><span class="price">R$ 100–400</span><span class="dots"><i class="on"></i><i class="on"></i><i class="on"></i></span></div>
+    <div class="links">
+      <a class="lnk" href="https://remolde.ct.ms/pecas/engrenagem-da-maquina-do-vidro-eletrico-fiat-toro-2016-2024/" target="_blank" rel="noopener">📄 vidro elétrico</a>
+      <a class="lnk" href="https://remolde.ct.ms/pecas/engrenagem-do-motor-do-retrovisor-fiat-toro-2016-2024/" target="_blank" rel="noopener">📄 retrovisor</a>
+      <a class="lnk" href="https://remolde.ct.ms/pecas/engrenagem-do-atuador-da-trava-eletrica-fiat-toro-2016-2024/" target="_blank" rel="noopener">📄 trava elétrica</a>
+      <a class="lnk" href="https://remolde.ct.ms/pecas/engrenagem-do-atuador-da-caixa-de-ar-fiat-toro-2016-2024/" target="_blank" rel="noopener">📄 caixa de ar</a>
+    </div>
+  </div>
+
+  <div class="part bonus">
+    <div class="top"><span class="num">07</span><div><span class="pname">Organizador banco ↔ console</span><span class="tag">acessório</span></div></div>
+    <div class="pain">Porta-copos que encaixa entre o banco e o console — já validado no ML (R$53–92, "encaixe perfeito"). O mesmo desenho serve na Renegade.</div>
+    <div class="meta"><span class="chip">PETG · 60 g</span><span class="price">R$ 50–90</span><span class="dots"><i class="on"></i><i></i><i></i></span></div>
+    <div class="links">
+      <a class="lnk" href="https://www.mercadolivre.com.br/organizador-porta-objetos-para-fiat-toro-porta-copos/up/MLBU5855511434" target="_blank" rel="noopener">🛒 anúncio no ML</a>
+    </div>
+  </div>
+
+  </div>
+  <p class="legend">● fácil · ●● médio · ●●● precisão — comece pelos de uma bolinha; a engrenagem espera a prática (e o bico em dia).</p>
+</section>
+<section class="sec">
+  <div class="slabel">02 · execução</div>
+  <h2>Primeiros 30 dias</h2>
+  <p class="snote">Marque conforme avança — o progresso fica salvo neste navegador.</p>
+  <div class="check" id="check">
+    <label class="step"><input type="checkbox"><span class="stxt"><b>Auditoria no seu Toro:</b> confira as 7 peças do catálogo. Se algo já está quebrado ou "gamberrado", seu primeiro cliente é você — e a primeira foto de anúncio sai de graça.</span></label>
+    <label class="step"><input type="checkbox"><span class="stxt"><b>Entre em 3–5 grupos</b> (Facebook: "Fiat Toro" + seu estado/cidade, Toro Club) e observe duas semanas. Garimpe as dores: "quebrou", "não acho a peça", "vendem só o conjunto".</span></label>
+    <label class="step"><input type="checkbox"><span class="stxt"><b>Imprima as 3 fáceis</b> (aleta, botão, gancho): paquímetro na peça original → amostra em PLA para testar encaixe → definitiva em PETG/ASA. Custo de material: ~R$20.</span></label>
+    <label class="step"><input type="checkbox"><span class="stxt"><b>Publique nos grupos</b> (combinando com o admin): "Reproduzo peça quebrada da Toro a partir da foto — mande sobre folha milimetrada, estimativa em 24h". É o fluxo da Remolde, feito local e em mãos.</span></label>
+    <label class="step"><input type="checkbox"><span class="stxt"><b>Visite auto elétricos e lojas de peças de picape</b> com um cartão: engrenagem de vidro, retrovisor e trava é a dor semanal deles.</span></label>
+    <label class="step"><input type="checkbox"><span class="stxt"><b>Mercado Livre por último</b>, quando tiver 10+ anúncios com avaliações. Até lá: grupos, Pix e entrega em mãos.</span></label>
+  </div>
+  <div class="prog" id="prog"></div>
+</section>
+<section class="sec">
+  <div class="slabel">03 · regras de ouro</div>
+  <h2>O que separa venda de devolução</h2>
+  <div class="rules">
+    <div class="rule"><h3>2017 é pré-facelift</h3><p>Internos majoritariamente compartilhados com 2016–2024; frontal (farol, grade) muda depois de 2021. Valide cada peça no seu carro antes de anunciar — você tem o laboratório na garagem.</p></div>
+    <div class="rule"><h3>Marca: cite, não cole</h3><p>Anúncio diz "serve em Fiat Toro 2016–2020". Logo da Fiat no anúncio é takedown — a Honda derrubou listing em 2022 que só citava o modelo em texto.</p></div>
+    <div class="rule"><h3>Nada estrutural</h3><p>Sem cinto, freio, direção ou fixação de banco. Acabamento e conveniência: liberado. Peça que segura corpo em movimento pede projeto e teste — não é porta de entrada.</p></div>
+  </div>
+
+  <h3 class="sh">Materiais</h3>
+  <table class="mats">
+    <tr><th>Material</th><th>Uso</th><th>Observação</th></tr>
+    <tr><td>PETG</td><td>Interior, ~80 °C</td><td>Fácil, dispensa enclosure — o coringa do kit. "Impresso em PETG, resistente ao calor do painel" é argumento de venda.</td></tr>
+    <tr><td>ASA</td><td>Painel ao sol, exterior</td><td>Resiste a UV sem amarelar; exige câmara fechada (a Centauri Carbon tem).</td></tr>
+    <tr><td>Nylon-CF</td><td>Engrenagens sob carga</td><td>Estádio avançado: filamento seco e bico duro. Comece em ASA.</td></tr>
+    <tr><td>PLA</td><td>Só teste de encaixe</td><td>Amolece a ~60 °C — dentro do painel vira deriva e devolução.</td></tr>
+  </table>
+
+  <div class="flow">
+    <b>Fluxo sob encomenda</b> (o da Remolde, já validado): o cliente fotografa a peça quebrada sobre uma <a href="https://remolde.ct.ms/static/folha-milimetrada.pdf" target="_blank" rel="noopener">folha milimetrada</a> — de frente, de lado e close do encaixe — → você modela a partir das fotos → manda o modelo 3D para aprovação junto com o preço → imprime em 2–3 dias → garantia de encaixe. <a href="https://remolde.ct.ms/como-fotografar/" target="_blank" rel="noopener">Guia de fotografia</a> · <a href="https://remolde.ct.ms/guia/asa-petg-nylon-ou-pla/" target="_blank" rel="noopener">ASA, PETG, nylon ou PLA</a>
+  </div>
+</section>
+<section class="sec">
+  <div class="slabel">04 · a conta</div>
+  <h2>A conta honesta</h2>
+  <div class="conta">
+    <div class="crow"><span class="ck">Material por peça (3–60 g de PETG/ASA)</span><span class="cv">R$ 2–10</span></div>
+    <div class="crow"><span class="ck">4–6 peças/mês a R$120–150, numa impressora só</span><span class="cv">R$ 500–900/mês</span></div>
+    <div class="crow"><span class="ck">Margem líquida depois de taxa, energia, falha e acabamento</span><span class="cv">30–35%</span></div>
+    <div class="crow"><span class="ck">Mercado Livre — tarifa Clássico</span><span class="cv">10–14%</span></div>
+    <div class="crow"><span class="ck">Shopee (item barato de impulso, CNPJ)</span><span class="cv">20% + R$4,50</span></div>
+  </div>
+  <p class="snote" style="margin-top:12px">O catálogo cresce peça por peça: a Remolde chegou a 51 do mesmo modelo. Você tem o mesmo caminho — só que local, em mãos e com o carro na garagem para validar.</p>
+</section>
+
+<footer>
+  Fontes: <a href="https://remolde.ct.ms/pecas/fiat/toro/" target="_blank" rel="noopener">catálogo Remolde — 51 peças da Toro</a> ·
+  <a href="https://tamotudo3d.com.br/blog/o-que-vender-impressao-3d-carro" target="_blank" rel="noopener">Tamo Tudo 3D — o que vender em impressão 3D (automotivo)</a> ·
+  anúncios Mercado Livre e Shopee (taxas conferidas out–dez/2026) · preços e disponibilidade de máquinas: dez/2026.
+</footer>
+</div>
+<script>
+(function(){
+  var boxes=document.querySelectorAll('#check input'),prog=document.getElementById('prog');
+  function count(){var n=0;boxes.forEach(function(b){if(b.checked)n++});prog.textContent=n+' de '+boxes.length+' passos concluídos';}
+  boxes.forEach(function(b,i){
+    var k='toro2017-step-'+i,lab=b.closest('label');
+    try{if(localStorage.getItem(k)==='1')b.checked=true}catch(e){}
+    if(lab)lab.classList.toggle('done',b.checked);
+    b.addEventListener('change',function(){
+      if(lab)lab.classList.toggle('done',b.checked);
+      try{localStorage.setItem(k,b.checked?'1':'0')}catch(e){}
+      count();
+    });
+  });
+  count();
+})();
+</script>
+</body>
+</html>

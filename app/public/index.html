@@ -27,6 +27,8 @@
         Nova conversa
       </button>
 
+      <button class="new-session" id="new-plan" type="button">Novo plano</button>
+
       <div class="sidebar-sessions" id="session-list" aria-label="Conversas">
         <p class="empty-hint">Nenhuma conversa ainda.<br>Crie a primeira.</p>
       </div>
@@ -100,7 +102,10 @@
         <div class="perm-zone" id="perm-zone" hidden aria-label="Permissões pendentes"></div>
         <div class="perm-zone" id="form-zone" hidden aria-label="Formulários pendentes"></div>
 
+        <div id="attachments" aria-live="polite"></div>
         <footer class="composer">
+          <button id="attach-file" type="button" aria-label="Anexar arquivos">+</button>
+          <input id="file-picker" type="file" multiple hidden>
           <label class="visually-hidden" for="composer-input">Mensagem</label>
           <textarea id="composer-input" rows="1" placeholder="Mensagem para o Visium… (@agente chama um agente)"></textarea>
           <button class="send-btn" id="composer-send" type="button" aria-label="Enviar mensagem">
@@ -120,15 +125,15 @@
   </div>
 
   <!-- ======== PAINEL DE ARTEFATOS (degrau 2) ======== -->
-  <div class="artifact-panel" id="artifact-panel" role="dialog" aria-label="Artefato" hidden>
+  <dialog class="artifact-panel" id="artifact-panel" aria-label="Artefato">
     <div class="artifact-header">
       <span class="artifact-title">Artefato</span>
       <button class="icon-btn artifact-close-btn" id="artifact-close" type="button" aria-label="Fechar artefato">
         <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M18 6 6 18M6 6l12 12"/></svg>
       </button>
     </div>
-    <iframe class="artifact-frame" id="artifact-frame" title="Artefato"></iframe>
-  </div>
+    <iframe class="artifact-frame" id="artifact-frame" sandbox="allow-scripts" title="Artefato"></iframe>
+  </dialog>
 
   <script type="module" src="/core/app.ts"></script>
 </body>

@@ -11,9 +11,11 @@ interface SkillInfo {
   path: string;
   source: "workspace" | "global";
   toggleable: boolean;
+  folder: string | null;
+  enabled: boolean;
 }
 
-export async function renderSkillsPanel(body: HTMLElement, toast: Toast): Promise<void> {
+export async function renderSkillsPanel(body: HTMLElement, toast: Toast, expectedFolder?: string, retry = 0): Promise<void> {
   body.innerHTML = '<p class="empty-hint">carregando skills…</p>';
   let data: { skills: SkillInfo[] };
   try {
@@ -25,6 +27,11 @@ export async function renderSkillsPanel(body: HTMLElement, toast: Toast): Promis
     p.textContent = err instanceof Error ? err.message : String(err);
     body.appendChild(p);
     return;
+  }
+  if (expectedFolder && !data.skills.some(s => s.enabled && s.folder === expectedFolder) && retry < 4) {
+    window.setTimeout(() => {
+      if (body.isConnected) void renderSkillsPanel(body, toast, expectedFolder, retry + 1);
+    }, 2500 * (retry + 1));
   }
   body.innerHTML = "";
 
@@ -69,13 +76,13 @@ export async function renderSkillsPanel(body: HTMLElement, toast: Toast): Promis
       const btn = document.createElement("button");
       btn.className = "panel-btn panel-btn--small";
       btn.type = "button";
-      btn.textContent = "Desativar";
+      btn.textContent = s.enabled ? "Desativar" : "Reativar";
       btn.addEventListener("click", () => {
         btn.disabled = true;
-        void apiSend("POST", `/api/skills/${encodeURIComponent(s.name)}/toggle`, { enabled: false })
+        void apiSend("POST", `/api/skills/${encodeURIComponent(s.folder ?? s.name)}/toggle`, { enabled: !s.enabled })
           .then(() => {
-            toast(`skill desativada: ${s.name}`);
-            void renderSkillsPanel(body, toast);
+            toast(`Skill ${s.enabled ? "desativada" : "reativada"}: ${s.name}`);
+            void renderSkillsPanel(body, toast, s.enabled ? undefined : s.folder ?? s.name);
           })
           .catch((err) => {
             toast(err instanceof Error ? err.message : String(err));

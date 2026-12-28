@@ -11,6 +11,8 @@ export interface VisiumState {
   host: string;
   activeSkin: string;
   lastSessionId: string | null;
+  folders: {id: string; name: string}[];
+  sessionFolders: Record<string, string>;
 }
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
@@ -21,6 +23,8 @@ const DEFAULTS: VisiumState = {
   host: "0.0.0.0",
   activeSkin: "neon-minimal",
   lastSessionId: null,
+  folders: [],
+  sessionFolders: {},
 };
 
 export function projectRoot(): string {
@@ -31,6 +35,8 @@ export function loadState(): VisiumState {
   try {
     const raw = JSON.parse(readFileSync(STATE_FILE, "utf8")) as Partial<VisiumState>;
     return {
+      folders: raw.folders ?? [],
+      sessionFolders: raw.sessionFolders ?? {},
       ports: { ...DEFAULTS.ports, ...raw.ports },
       host: raw.host ?? DEFAULTS.host,
       activeSkin: raw.activeSkin ?? DEFAULTS.activeSkin,

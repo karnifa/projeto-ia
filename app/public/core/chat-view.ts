@@ -1,3 +1,4 @@
+import { recall, remember } from "./drafts.ts";
 // Visium — renderer do chat: histórico, streaming ao vivo (bridge SSE),
 // raciocínio recolhido, atividade de tools, cartões rich. Design §8.7/§8.9.
 // (Zonas de permissão/form e detecção de artefatos na 2ª metade do arquivo.)
@@ -57,6 +58,8 @@ interface MsgMeta {
 }
 
 export interface ChatViewHooks {
+  onPendingQuestions?: (sid: string, active: boolean) => void;
+  onStatsChange?: () => void;
   onBusyChange?: (busy: boolean) => void;
   onSessionRenamed?: (id: string, title: string) => void;
   onSessionCreated?: (id: string) => void;
@@ -110,7 +113,9 @@ async function syncSessionMsgs(sid: string): Promise<void> {
   if (sid !== currentSessionId) return;
   try {
     const r = await apiGet<{ messages: EngineMessage[] }>(`/api/sessions/${sid}/messages`);
+    if (sid !== currentSessionId) return;
     sessionMsgs = r.messages ?? [];
+    hooks.onStatsChange?.();
   } catch {
     // mantém o que tinha
   }
@@ -121,6 +126,7 @@ async function loadSessionUsage(sid: string): Promise<void> {
     const r = await apiGet<{
       session?: { tokens?: { input?: number; output?: number; reasoning?: number; cache?: { read?: number } } };
     }>(`/api/sessions/${sid}`);
+    if (sid !== currentSessionId) return;
     const t = r.session?.tokens;
     if (t) {
       usage = {
@@ -130,6 +136,7 @@ async function loadSessionUsage(sid: string): Promise<void> {
         cacheRead: t.cache?.read ?? 0,
         at: Date.now(),
       };
+      hooks.onStatsChange?.();
     }
   } catch {
     // sessão ainda sem uso registrado
@@ -189,6 +196,7 @@ export function bindSession(id: string): void {
 /** Canvas vazio (Nova conversa lazy — a sessão nasce na 1ª mensagem,
  *  carrying o @agente da menção se houver). */
 export function clearCanvas(): void {
+  resetSession();
   currentSessionId = null;
   streams.clear();
   chips.clear();
@@ -201,8 +209,14 @@ export function clearCanvas(): void {
   if (formZone) formZone.hidden = true;
 }
 
-export async function loadSession(sessionId: string): Promise<void> {
-  currentSessionId = sessionId;
+function resetSession(): void {
+  setBusy(false);
+  sessionMsgs = [];
+  if (permZone) permZone.hidden = true;
+  if (formZone) {
+    formZone.hidden = true;
+    formZone.replaceChildren();
+  }
   streams.clear();
   chips.clear();
   msgMeta.clear();
@@ -214,16 +228,33 @@ export async function loadSession(sessionId: string): Promise<void> {
   lastLiveTotal = 0;
   charPerTok = 3.4;
   turnSkills.clear();
+}
+
+let loadVersion = 0;
+export async function loadSession(sessionId: string): Promise<void> {
+  const version = ++loadVersion;
+  if (sessionId !== currentSessionId) {
+    resetSession();
+    messagesEl?.replaceChildren();
+  }
+  currentSessionId = sessionId;
   if (!messagesEl) return;
-  messagesEl.innerHTML = "";
   let msgs: EngineMessage[] = [];
   try {
     const r = await apiGet<{ messages: EngineMessage[] }>(`/api/sessions/${sessionId}/messages`);
     msgs = r.messages ?? [];
   } catch {
-    // motor fora: conversa vazia
+    if (sessionId === currentSessionId && version === loadVersion) {
+      messagesEl.textContent = "Não foi possível abrir a conversa. Selecione-a novamente para tentar de novo.";
+    }
+    return;
   }
+  if (sessionId !== currentSessionId || version !== loadVersion) return;
+  messagesEl.replaceChildren();
+  streams.clear();
+  chips.clear();
   sessionMsgs = msgs;
+  hooks.onStatsChange?.();
   void loadSessionUsage(sessionId);
   if (msgs.length === 0) {
     const hint = el("div", "empty-hint");
@@ -262,7 +293,7 @@ export async function loadSession(sessionId: string): Promise<void> {
       });
     }
   }
-  scrollBottom();
+  messagesEl.scrollTop = messagesEl.scrollHeight;
   void refreshPermissions(sessionId);
   void refreshForms(sessionId);
 }
@@ -310,11 +341,16 @@ function appendAssistantMessage(m: EngineMessage, foot: TurnFootCtx): void {
       const input = (state.input ?? {}) as Record<string, unknown>;
       const call = (part.call ?? undefined) as { name?: string } | undefined;
       const name = (part.name as string) ?? call?.name ?? "tool";
-      const status = (state.status as string) ?? "done";
+      const status = state.status === "completed" ? "done"
+        : state.status === "failed" ? "error"
+        : (state.status as string) ?? "done";
       const chip = el("span", "tool-chip");
       chip.dataset.status = status;
-      chip.textContent = name;
+      const reason = (state.error as { message?: string } | undefined)?.message;
+      chip.textContent = reason === "The user declined this tool call" ? name + " · recusado" : name;
+      if (reason) chip.title = reason;
       wrap.appendChild(chip);
+      if (name === "write" && status === "done") detectArtifact(wrap, name, JSON.stringify(input));
       const sk = skillFromPath(String(input.path ?? input.file ?? ""));
       if (sk) {
         const schip = el("span", "tool-chip skill-chip");
@@ -483,6 +519,7 @@ export function handleEvent(evt: BridgeEvent): void {
   const sid =
     (d.sessionID as string) ??
     ((d.form as Record<string, unknown> | undefined)?.sessionID as string) ??
+    ((d.permission as Record<string, unknown> | undefined)?.sessionID as string) ??
     undefined;
   const mid = (d.assistantMessageID as string) ?? "";
 
@@ -490,6 +527,13 @@ export function handleEvent(evt: BridgeEvent): void {
     if (currentSessionId) void loadSession(currentSessionId);
     return;
   }
+  if (sid && (evt.type === "form.created" || evt.type === "permission.asked")) refreshAfterTurn.add(sid);
+  if (sid && evt.type === "form.created") hooks.onPendingQuestions?.(sid, true);
+  const ended = ["session.execution.succeeded", "session.execution.failed", "session.execution.interrupted"].includes(evt.type);
+  if (sid && (evt.type === "form.replied" || evt.type === "form.cancelled" || ended)) {
+    hooks.onPendingQuestions?.(sid, false);
+  }
+  if (sid && ended && sid !== currentSessionId) refreshAfterTurn.delete(sid);
   if (evt.type === "session.renamed") {
     hooks.onSessionRenamed?.(sid ?? "", (d.title as string) ?? "");
     return;
@@ -503,6 +547,7 @@ export function handleEvent(evt: BridgeEvent): void {
   switch (evt.type) {
     case "session.execution.started":
       setBusy(true);
+      void syncSessionMsgs(sid);
       // novo turno: baseline de uso + relógio + skills + footers zeram
       turnT0 = Date.now();
       turnChars = 0;
@@ -517,6 +562,10 @@ export function handleEvent(evt: BridgeEvent): void {
     case "session.execution.failed":
     case "session.execution.interrupted":
       setBusy(false);
+      if (refreshAfterTurn.delete(sid)) {
+        void loadSession(sid);
+        break;
+      }
       // fim do turno: sincroniza o histórico bruto (stats: pedidos, TTFT,
       // tempo, skills do histórico) sem re-renderizar o que já está vivo.
       // (o motor 2.5.0 emite execution.succeeded; session.idle não apareceu
@@ -580,7 +629,7 @@ export function handleEvent(evt: BridgeEvent): void {
       const chipEl = callId ? chips.get(callId) : undefined;
       const name = (d.name as string) || chipEl?.textContent || s.lastTool || "";
       const argsText = (d.text as string) ?? "";
-      detectArtifact(s, name, argsText);
+      detectArtifact(s.activityEl, name, argsText);
       // skill em uso: tool lê …skills/<nome>/SKILL.md
       try {
         const args = JSON.parse(argsText) as { path?: string; file?: string };
@@ -647,6 +696,7 @@ export function handleEvent(evt: BridgeEvent): void {
         cacheRead: t.cache?.read ?? 0,
         at: Date.now(),
       };
+      hooks.onStatsChange?.();
       turnChars = 0; // chars já estão contabilizados no usage
       stepChars = 0; // idem (a estimativa do step virou exata)
       break;
@@ -742,7 +792,7 @@ function renderMsgFooter(mid: string): void {
   if (m.model) items.push(m.model);
   // duração do TURNO (prompt → agora), mesma base do footer do histórico
   // (turn_duration do TUI: prompt → completed), não do step
-  items.push(`${((Date.now() - turnT0) / 1000).toFixed(1)}s`);
+  if (turnT0) items.push(`${((Date.now() - turnT0) / 1000).toFixed(1)}s`);
   const tps = turnTps(m.steps, m.started);
   if (tps !== null) items.push(`${tps.toFixed(1)} tok/s`);
   items.push(`${out.toLocaleString("pt-BR")} tok`);
@@ -761,23 +811,23 @@ function renderMsgFooter(mid: string): void {
 
 // ---------- detecção de artefatos (degrau 2) ----------
 
-function detectArtifact(s: StreamBuf, toolName: string, argsText: string): void {
+function detectArtifact(container: HTMLElement, toolName: string, argsText: string): void {
   if (toolName !== "write" || !argsText) return;
   try {
-    const args = JSON.parse(argsText) as { path?: string };
+    const args = JSON.parse(argsText) as { path?: string; filePath?: string };
     // path relativo OU absoluto: casa o segmento "artifacts/" e o basename
-    const p = (args.path ?? "").replace(/\\/g, "/");
+    const p = (args.path ?? args.filePath ?? "").replace(/\\/g, "/");
     const idx = p.lastIndexOf("artifacts/");
     if (idx < 0) return;
     const fname = p.slice(idx + "artifacts/".length);
     if (!fname || fname.includes("/") || !fname.endsWith(".html")) return;
-    if (s.activityEl.querySelector(`[data-artifact="${CSS.escape(fname)}"]`)) return;
+    if (container.querySelector(`[data-artifact="${CSS.escape(fname)}"]`)) return;
     const btn = el("button", "artifact-chip");
     btn.type = "button";
     btn.dataset.artifact = fname;
     btn.textContent = `artifacts/${fname} — abrir`;
     btn.addEventListener("click", () => openArtifact(fname));
-    s.activityEl.appendChild(btn);
+    container.appendChild(btn);
   } catch {
     // args não-JSON — ignorado
   }
@@ -789,6 +839,8 @@ async function refreshPermissions(sid: string): Promise<void> {
   if (!permZone) return;
   try {
     const r = await apiGet<{ permissions: PermissionRequest[] }>(`/api/sessions/${sid}/permissions`);
+    if (sid !== currentSessionId) return;
+    if (r.permissions?.length) refreshAfterTurn.add(sid);
     renderPermCards(sid, r.permissions ?? []);
   } catch {
     // motor fora
@@ -815,9 +867,14 @@ function renderPermCards(sid: string, list: PermissionRequest[]): void {
       b.type = "button";
       b.textContent = label;
       b.addEventListener("click", () => {
+        const buttons = btns.querySelectorAll("button");
+        buttons.forEach(button => button.disabled = true);
         void apiSend("POST", `/api/sessions/${sid}/permissions/${p.id}/reply`, { decision }).then(
-          () => refreshPermissions(sid),
-          () => refreshPermissions(sid),
+          () => { if (sid === currentSessionId) void refreshPermissions(sid); },
+          () => {
+            buttons.forEach(button => button.disabled = false);
+            title.textContent = "Erro ao responder. Tente novamente · " + p.action;
+          },
         );
       });
       btns.appendChild(b);
@@ -842,6 +899,7 @@ interface FormField {
   type?: string;
   options?: Array<{ value?: string; label?: string; description?: string }>;
   custom?: boolean;
+  required?: boolean;
 }
 
 interface FormInfo {
@@ -851,122 +909,209 @@ interface FormInfo {
   metadata?: { kind?: string };
 }
 
-async function refreshForms(sid: string): Promise<void> {
-  if (!formZone) return;
+// Preserva escolhas durante reconexões e trocas de conversa nesta aba.
+interface FieldDraft { text: string; selected: string[] }
+type QuestionDrafts = Record<string, FieldDraft[]>;
+
+function readDrafts(sid: string): QuestionDrafts {
+  try { return JSON.parse(recall("forms:" + sid) || "{}") ?? {}; }
+  catch { return {}; }
+}
+
+function saveDrafts(sid: string, drafts: QuestionDrafts): void {
+  remember("forms:" + sid, Object.keys(drafts).length ? JSON.stringify(drafts) : "");
+}
+
+export function forgetSession(sid: string): void {
+  pendingCards.delete(sid);
+  refreshAfterTurn.delete(sid);
+}
+
+const refreshAfterTurn = new Set<string>();
+const pendingCards = new Map<string, Map<string, HTMLElement>>();
+let formRequest = 0;
+
+async function refreshForms(sid: string, retry = 0): Promise<void> {
+  if (!formZone || sid !== currentSessionId) return;
+  const request = ++formRequest;
   try {
-    const r = await apiGet<{ forms: FormInfo[] }>(`/api/sessions/${sid}/forms`);
-    renderFormCards(sid, r.forms ?? []);
+    const { forms } = await apiGet<{ forms: FormInfo[] }>(`/api/sessions/${sid}/forms`);
+    if (request !== formRequest || sid !== currentSessionId) return;
+    if (forms.length) refreshAfterTurn.add(sid);
+    const drafts = readDrafts(sid);
+    for (const id of Object.keys(drafts)) {
+      if (!forms.some(f => f.id === id)) delete drafts[id];
+    }
+    saveDrafts(sid, drafts);
+    const cards = pendingCards.get(sid) ?? new Map<string, HTMLElement>();
+    for (const id of cards.keys()) {
+      if (!forms.some(f => f.id === id)) cards.delete(id);
+    }
+    for (const form of forms) {
+      if (!cards.has(form.id)) cards.set(form.id, buildForm(sid, form));
+    }
+    if (cards.size) pendingCards.set(sid, cards);
+    else pendingCards.delete(sid);
+    const nodes = [...cards.values()];
+    if (nodes.length !== formZone.childElementCount || nodes.some((n,i) => n !== formZone!.children[i])) {
+      formZone.replaceChildren(...nodes);
+      formZone.scrollTop = 0;
+    }
+    formZone.hidden = !nodes.length;
+    hooks.onPendingQuestions?.(sid, !!nodes.length);
+    if (nodes.length && messagesEl) messagesEl.scrollTop = messagesEl.scrollHeight;
   } catch {
-    // motor fora
+    // Uma perda temporária da conexão não deve apagar o rascunho.
+    if (retry < 3) {
+      window.setTimeout(() => {
+        if (request === formRequest) void refreshForms(sid, retry + 1);
+      }, 1500 * (retry + 1));
+    }
   }
 }
 
-function renderFormCards(sid: string, list: FormInfo[]): void {
-  if (!formZone) return;
-  formZone.innerHTML = "";
-  for (const f of list) {
-    const card = el("div", "perm-card");
-    const title = el("div", "perm-title");
-    // tool question do motor: metadata.kind === "question" (schema form.created)
-    title.textContent =
-      f.metadata?.kind === "question" ? "Perguntas do modelo" : (f.title ?? "Formulário");
-    card.appendChild(title);
-    for (const field of f.fields ?? []) {
-      const key = field.key ?? field.name ?? "";
-      if (!key) continue;
-      const row = el("div", "form-field");
-      row.dataset.key = key;
-      const lab = el("div", "form-label");
-      lab.textContent = field.title ?? field.label ?? key;
-      row.appendChild(lab);
-      if (field.description) {
-        const desc = el("div", "form-desc");
-        desc.textContent = field.description;
-        row.appendChild(desc);
-      }
-      const opts = field.options ?? [];
-      if (opts.length > 0) {
-        // tool question: radios com descrição + campo livre (custom)
-        const grp = el("div", "form-opts");
-        for (const o of opts) {
-          const ob = el("label", "form-opt");
-          const radio = el("input");
-          radio.type = "radio";
-          radio.name = `frm-${f.id}-${key}`;
-          radio.value = o.value ?? o.label ?? "";
-          const main = el("span", "form-opt-main");
-          const lt = el("span");
-          lt.textContent = o.label ?? o.value ?? "";
-          main.appendChild(lt);
-          if (o.description) {
-            const od = el("span", "form-opt-desc");
-            od.textContent = o.description;
-            main.appendChild(od);
-          }
-          ob.appendChild(radio);
-          ob.appendChild(main);
-          grp.appendChild(ob);
-        }
-        row.appendChild(grp);
-        if (field.custom !== false) {
-          const custom = el("input", "form-custom");
-          custom.type = "text";
-          custom.placeholder = "outra resposta…";
-          row.appendChild(custom);
-        }
-      } else if (field.type === "boolean") {
-        const cb = el("input");
-        cb.type = "checkbox";
-        row.appendChild(cb);
-      } else {
-        const input = el("input");
-        input.type = field.type === "number" || field.type === "integer" ? "number" : "text";
-        row.appendChild(input);
-      }
-      card.appendChild(row);
+type Answer = string | string[] | boolean | number;
+
+function buildForm(sid: string, f: FormInfo): HTMLElement {
+  const card = el("form", "perm-card");
+  const question = f.metadata?.kind === "question";
+  const fields = (f.fields ?? []).filter(field => field.key || field.name);
+  const heading = el("div", "perm-title");
+  heading.textContent = question ? "Perguntas do agente" : f.title ?? "Formulário";
+  card.append(heading);
+  const saved = question ? readDrafts(sid)[f.id] : undefined;
+  const rows = fields.map((field, i) => {
+    const key = field.key ?? field.name!;
+    const row = el("fieldset", "form-field");
+    const legend = el("legend", "form-label");
+    const title = field.title ?? field.label ?? key;
+    legend.textContent = `${i+1}. ${title}`;
+    row.append(legend);
+    if (field.description) {
+      const desc = el("div", "form-desc");
+      desc.textContent = field.description;
+      row.append(desc);
     }
-    const submit = el("button", "perm-btn perm-btn--once");
-    submit.type = "button";
-    submit.textContent = "Responder";
-    submit.addEventListener("click", () => {
-      const answer: Record<string, string | boolean | number> = {};
-      for (const row of card.querySelectorAll<HTMLElement>(".form-field")) {
-        const key = row.dataset.key ?? "";
-        if (!key) continue;
-        // resposta livre vence a opção marcada; campos vazios ficam de fora
-        // (o motor marca "Unanswered" no tool result)
-        const custom = row.querySelector<HTMLInputElement>("input.form-custom");
-        if (custom && custom.value.trim() !== "") {
-          answer[key] = custom.value.trim();
-          continue;
+    const multi = field.type === "multiselect";
+    const options = field.options ?? [];
+    const input = el("input", "form-custom");
+    input.setAttribute("aria-label", title);
+    const choices: HTMLInputElement[] = [];
+    if (options.length) {
+      const hint = el("small", "form-hint");
+      hint.textContent = multi ? "Marque uma ou mais opções" : "Escolha uma opção";
+      if (field.custom !== false) hint.textContent += multi ? " ou acrescente uma resposta." : " ou escreva sua resposta.";
+      row.append(hint);
+      const group = el("div", "form-opts");
+      for (const o of options) {
+        const label = el("label", "form-opt");
+        const choice = el("input");
+        choice.type = multi ? "checkbox" : "radio";
+        choice.name = key;
+        choice.value = o.value ?? o.label ?? "";
+        if (!multi) choice.onchange = () => { input.value = ""; update(); };
+        choices.push(choice);
+        const main = el("span", "form-opt-main");
+        main.textContent = (o.label ?? choice.value).replace(/\(Recommended\)$/i, "(Recomendado)");
+        if (o.description) {
+          const detail = el("span", "form-opt-desc");
+          detail.textContent = o.description;
+          main.append(detail);
         }
-        const checked = row.querySelector<HTMLInputElement>("input[type=radio]:checked");
-        if (checked) {
-          answer[key] = checked.value;
-          continue;
-        }
-        const cb = row.querySelector<HTMLInputElement>("input[type=checkbox]");
-        if (cb) {
-          answer[key] = cb.checked;
-          continue;
-        }
-        const num = row.querySelector<HTMLInputElement>("input[type=number]");
-        if (num) {
-          if (num.value.trim() !== "") answer[key] = Number(num.value);
-          continue;
-        }
-        const txt = row.querySelector<HTMLInputElement>("input[type=text]");
-        if (txt && txt.value.trim() !== "") answer[key] = txt.value.trim();
+        label.append(choice, main);
+        group.append(label);
       }
-      void apiSend("POST", `/api/sessions/${sid}/forms/${f.id}/reply`, { answer }).then(
-        () => refreshForms(sid),
-        () => refreshForms(sid),
-      );
-    });
-    card.appendChild(submit);
-    formZone.appendChild(card);
+      row.append(group);
+      if (field.custom !== false) {
+        input.placeholder = "Outra resposta…";
+        input.setAttribute("aria-label", "Outra resposta para " + title);
+        if (!multi) input.oninput = () => {
+          if (input.value.trim()) choices.forEach(c => c.checked = false);
+        };
+        row.append(input);
+      }
+    } else {
+      if (field.type === "boolean") input.type = "checkbox";
+      if (field.type === "number" || field.type === "integer") {
+        input.type = "number";
+        input.step = field.type === "number" ? "any" : "1";
+      }
+      row.append(input);
+    }
+    const previous = saved?.[i];
+    if (previous) {
+      if (row.contains(input)) input.value = previous.text;
+      choices.forEach(c => c.checked = previous.selected.includes(c.value));
+    }
+    function draft(): FieldDraft {
+      return { text: input.value, selected: choices.filter(c => c.checked).map(c => c.value) };
+    }
+    card.append(row);
+    function value(): Answer | undefined {
+      if (input.type === "checkbox") return input.checked;
+      const values = choices.filter(c => c.checked).map(c => c.value);
+      if (input.value.trim()) values.push(input.value.trim());
+      if (!values.length) return undefined;
+      if (multi) return [...new Set(values)];
+      return input.type === "number" ? input.valueAsNumber : values[0];
+    }
+    return { key, row, value, draft, required: question || field.required, first: choices[0] ?? input };
+  });
+
+  const actions = el("div", "form-actions");
+  const status = el("span");
+  status.setAttribute("role", "status");
+  const submit = el("button", "perm-btn perm-btn--once");
+  submit.type = "submit";
+  submit.textContent = "Enviar respostas";
+  actions.append(status, submit);
+  card.append(actions);
+  function update(): void {
+    const count = rows.filter(r => r.value() !== undefined).length;
+    status.textContent = `${count} de ${rows.length} respondidas`;
+    for (const r of rows) if (r.value() !== undefined) r.row.classList.remove("missing");
   }
-  formZone.hidden = list.length === 0;
+  function persist(): void {
+    update();
+    if (!question) return;
+    const drafts = readDrafts(sid);
+    drafts[f.id] = rows.map(r => r.draft());
+    saveDrafts(sid, drafts);
+  }
+  card.oninput = persist;
+  card.onchange = persist;
+  update();
+  card.onsubmit = async event => {
+    event.preventDefault();
+    if (submit.disabled) return;
+    const missing = rows.filter(r => r.required && r.value() === undefined);
+    if (missing.length) {
+      missing.forEach(r => r.row.classList.add("missing"));
+      status.textContent = "Responda às perguntas destacadas.";
+      missing[0]!.first.focus({ preventScroll: true });
+      missing[0]!.row.scrollIntoView({ block: "center" });
+      return;
+    }
+    const answer = Object.fromEntries(rows.map(r => [r.key, r.value()]));
+    submit.disabled = true;
+    rows.forEach(r => r.row.disabled = true);
+    status.textContent = "Enviando…";
+    try {
+      await apiSend("POST", `/api/sessions/${sid}/forms/${f.id}/reply`, { answer });
+      const drafts = readDrafts(sid);
+      delete drafts[f.id];
+      saveDrafts(sid, drafts);
+      pendingCards.get(sid)?.delete(f.id);
+      card.remove();
+      if (formZone && !formZone.childElementCount) formZone.hidden = true;
+      void refreshForms(sid);
+    } catch {
+      status.textContent = "Falha no envio. Tente novamente.";
+      submit.disabled = false;
+      rows.forEach(r => r.row.disabled = false);
+    }
+  };
+  return card;
 }
 
 // ---------- stats da sessão (F10.2) ----------

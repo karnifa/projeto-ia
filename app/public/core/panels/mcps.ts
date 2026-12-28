@@ -38,12 +38,14 @@ export async function renderMcpsPanel(body: HTMLElement, toast: Toast): Promise<
         <option value="local">local (comando)</option>
       </select></div>
     <div class="form-row" id="mcp-url-row"><label class="form-label" for="mcp-url">URL</label>
-      <input id="mcp-url" type="text" placeholder="http://127.0.0.1:3333/mcp"></div>
+      <input id="mcp-url" type="url" pattern="https?://.+" required placeholder="http://127.0.0.1:3333/mcp"></div>
     <div class="form-row" id="mcp-cmd-row" hidden><label class="form-label" for="mcp-cmd">Comando (argv, vírgula)</label>
-      <input id="mcp-cmd" type="text" placeholder="npx, -y, meu-mcp-server"></div>
+      <input id="mcp-cmd" type="text" disabled required placeholder="npx, -y, meu-mcp-server"></div>
     <button class="panel-btn" type="submit">Adicionar MCP</button>`;
   const typeSel = form.querySelector("#mcp-type") as HTMLSelectElement;
   typeSel.addEventListener("change", () => {
+    form.querySelector<HTMLInputElement>("#mcp-url")!.disabled = typeSel.value !== "remote";
+    form.querySelector<HTMLInputElement>("#mcp-cmd")!.disabled = typeSel.value !== "local";
     (form.querySelector("#mcp-url-row") as HTMLElement).hidden = typeSel.value !== "remote";
     (form.querySelector("#mcp-cmd-row") as HTMLElement).hidden = typeSel.value !== "local";
   });
@@ -51,6 +53,10 @@ export async function renderMcpsPanel(body: HTMLElement, toast: Toast): Promise<
     e.preventDefault();
     const name = (form.querySelector("#mcp-name") as HTMLInputElement).value.trim();
     const type = typeSel.value;
+    if (!name || data.servers.some(s => s.name === name)) {
+      toast("Escolha um nome novo para este MCP.");
+      return;
+    }
     const cfg =
       type === "remote"
         ? { type, url: (form.querySelector("#mcp-url") as HTMLInputElement).value.trim() }
@@ -61,6 +67,10 @@ export async function renderMcpsPanel(body: HTMLElement, toast: Toast): Promise<
               .map((s) => s.trim())
               .filter(Boolean),
           };
+    if (cfg.command && !cfg.command.length) {
+      toast("Informe o comando do servidor.");
+      return;
+    }
     void apiSend("PUT", `/api/mcp-servers/${encodeURIComponent(name)}`, cfg)
       .then(() => {
         toast(`MCP adicionado: ${name}`);
@@ -104,6 +114,7 @@ export async function renderMcpsPanel(body: HTMLElement, toast: Toast): Promise<
       b.type = "button";
       b.textContent = label;
       b.addEventListener("click", () => {
+        if (label === "Remover" && !window.confirm("Remover o MCP " + s.name + "?")) return;
         b.disabled = true;
         fn()
           .then(() => void renderMcpsPanel(body, toast))

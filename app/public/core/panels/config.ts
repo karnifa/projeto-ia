@@ -28,12 +28,12 @@ interface Health {
 
 export async function renderConfigPanel(body: HTMLElement, toast: Toast): Promise<void> {
   body.innerHTML = '<p class="empty-hint">carregando config…</p>';
-  let cfg: { visium: { autoApprove: boolean; ports?: { app?: number; engine?: number } } };
+  let cfg: { visium: { autoApprove: boolean; lanUrls?: string[]; ports?: { app?: number; engine?: number } } };
   let skins: { skins: SkinInfo[]; active: string };
   let health: Health;
   try {
     [cfg, skins, health] = await Promise.all([
-      apiGet<{ visium: { autoApprove: boolean; ports?: { app?: number; engine?: number } } }>("/api/config"),
+      apiGet<{ visium: { autoApprove: boolean; lanUrls?: string[]; ports?: { app?: number; engine?: number } } }>("/api/config"),
       apiGet<{ skins: SkinInfo[]; active: string }>("/api/skins"),
       apiGet<Health>("/api/health"),
     ]);
@@ -47,6 +47,11 @@ export async function renderConfigPanel(body: HTMLElement, toast: Toast): Promis
   }
   body.innerHTML = "";
 
+  const network=document.createElement("div");network.className="panel-card";
+  const title=document.createElement("h3");title.textContent="Acesso pelo celular";network.append(title);
+  const hint=document.createElement("p");hint.textContent="Conecte o celular ao mesmo Wi-Fi e abra um dos enderecos abaixo. Mantenha o Visium aberto neste computador.";network.append(hint);
+  for(const url of ["http://visium.local", "http://visium"]) {const link=document.createElement("a");link.href=url;link.textContent=url;link.style.display="block";network.append(link);}
+  body.append(network);
   // ---------- motor ----------
   const eng = health.engine;
   const engCard = document.createElement("div");

@@ -128,19 +128,40 @@ export function watchCardResize(): void {
 
 /** Abre um artefato (degrau 2) no painel overlay. */
 export function openArtifact(name: string): void {
-  const panel = document.getElementById("artifact-panel");
-  const frame = document.getElementById("artifact-frame") as HTMLIFrameElement | null;
+  const panel = document.querySelector<HTMLDialogElement>("#artifact-panel");
+  const frame = document.querySelector<HTMLIFrameElement>("#artifact-frame");
   if (!panel || !frame) return;
-  frame.src = `/api/artifacts/${encodeURIComponent(name)}`;
-  panel.hidden = false;
+  panel.querySelector(".artifact-title")!.textContent = name;
+  const controller = new AbortController();
+  const onMessage = (event: MessageEvent): void => {
+    if (event.source === frame.contentWindow && event.data === "visium:close-artifact") panel.close();
+  };
+  window.addEventListener("message", onMessage, { signal: controller.signal });
+  panel.onclose = () => {
+    controller.abort();
+    frame.removeAttribute("srcdoc");
+    document.body.classList.remove("artifact-open");
+  };
+  panel.showModal();
   document.body.classList.add("artifact-open");
+  const url = "/api/artifacts/" + encodeURIComponent(name);
+  void fetch(url, { signal: controller.signal }).then(async response => {
+    if (!response.ok) throw new Error("Falha ao abrir artefato");
+    const html = await response.text();
+    if (controller.signal.aborted) return;
+    // O iframe isolado recebe as teclas enquanto um controle interno tem foco.
+    frame.srcdoc = html + `<script>
+      window.addEventListener("keydown", event => {
+        if (event.key === "Escape" && !event.defaultPrevented) {
+          parent.postMessage("visium:close-artifact", "*");
+        }
+      });
+    </script>`;
+  }).catch(() => {
+    if (!controller.signal.aborted) frame.srcdoc = "<p>Não foi possível abrir o artefato.</p>";
+  });
 }
 
 export function closeArtifact(): void {
-  const panel = document.getElementById("artifact-panel");
-  const frame = document.getElementById("artifact-frame") as HTMLIFrameElement | null;
-  if (!panel || !frame) return;
-  panel.hidden = true;
-  frame.src = "about:blank";
-  document.body.classList.remove("artifact-open");
+  document.querySelector<HTMLDialogElement>("#artifact-panel")?.close();
 }

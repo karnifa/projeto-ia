@@ -1,0 +1,12 @@
+﻿import {chromium} from 'playwright-core';
+const browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage();
+page.on('pageerror',e=>console.log('ERROR',e.message));
+await page.goto('http://127.0.0.1');await page.waitForTimeout(3000);console.log(await page.locator('#engine-status').innerText());
+page.on('dialog',d=>d.accept('Projeto teste de interface'));
+await page.getByText('+ Nova pasta de projeto',{exact:true}).click();await page.waitForTimeout(1000);
+console.log('folders',await page.locator('.project-folder').count());
+await page.locator('#file-picker').setInputFiles('docs/qa/plan-mobile.png');await page.waitForTimeout(1500);console.log('attachment',await page.locator('#attachments').innerText());
+await page.screenshot({path:'data/qa-desktop.png'});
+await page.setViewportSize({width:390,height:844});await page.screenshot({path:'data/qa-mobile.png'});
+console.log('overflow',await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth));
+await browser.close();

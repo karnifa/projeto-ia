@@ -5,10 +5,14 @@
   "type": "module",
   "description": "Plano de controle web sobre um OpenCode dedicado — conversas, providers, skills, MCPs e agentes.",
   "scripts": {
+    "test:ui": "node --test tests/interface.test.mjs",
     "start": "node app/server/index.ts",
     "dev": "node --watch app/server/index.ts"
   },
   "engines": {
     "node": ">=22.18"
+  },
+  "devDependencies": {
+    "playwright-core": "1.65.2"
   }
 }

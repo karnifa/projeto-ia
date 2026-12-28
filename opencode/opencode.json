@@ -84,5 +84,21 @@
                   },
     "permissions":  [
 
-                    ]
+                    ],
+                    "mcp": {
+                      "rea": {
+                        "type": "local",
+                        "command": [
+                          "C:\\Program Files\\nodejs\\node.exe",
+                          "C:\\Users\\pauli\\AppData\\Local\\npm-cache\\_npx\\af752b90495482d7\\node_modules\\rea-agents\\scripts\\rea.mjs",
+                          "mcp"
+                        ],
+                        "enabled": true,
+                        "environment": {
+                          "GHIDRA_INSTALL_DIR": "C:\\Users\\pauli\\tools\\ghidra_12.2_PUBLIC",
+                          "JAVA_HOME": "C:\\Users\\pauli\\tools\\jdk-25.0.5.1+2",
+                          "REA_JADX_MCP_JAR": "C:\\Users\\pauli\\tools\\jadx-headless-mcp-0.8.0-all.jar"
+                        }
+                      }
+                    }
 }

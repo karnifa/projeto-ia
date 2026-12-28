@@ -96,7 +96,7 @@ export function renderMarkdown(src: string): string {
       }
       const head = headerCells.map((c) => `<th>${inline(c)}</th>`).join("");
       const body = rows.map((r) => `<tr>${r.map((c) => `<td>${inline(c)}</td>`).join("")}</tr>`).join("");
-      out.push(`<table class="md-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table>`);
+      out.push(`<div class="table-scroll"><table class="md-table"><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>`);
       continue;
     }
     para.push(line);
@@ -122,8 +122,10 @@ export function renderMarkdown(src: string): string {
     r = r.replace(/`([^`]+)`/g, (_m, c: string) => `<code class="md-code">${c}</code>`);
     r = r.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     r = r.replace(/(^|[^*])\*([^*\n]+)\*/g, (_m, pre: string, c: string) => `${pre}<em>${c}</em>`);
+    r = r.replace(/!\[([^\]]*)\]\((https?:[^)\s]+|\/api\/uploads\/[^)\s]+)\)/g,
+      (_m,t,u)=>`<img class="chat-image" src="${u}" alt="${t}" loading="lazy">`);
     r = r.replace(
-      /\[([^\]]+)\]\((https?:[^)\s]+)\)/g,
+      /\[([^\]]+)\]\((https?:[^)\s]+|\/api\/uploads\/[^)\s]+)\)/g,
       (_m, t: string, u: string) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`,
     );
     return r;

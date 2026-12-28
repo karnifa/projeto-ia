@@ -69,7 +69,7 @@ export async function serveStatic(res: ServerResponse, urlPath: string): Promise
   }
   res.writeHead(200, {
     "content-type": MIME[ext] ?? "application/octet-stream",
-    "cache-control": "no-cache",
+    "cache-control": "no-store",
   });
   res.end(body);
   return true;

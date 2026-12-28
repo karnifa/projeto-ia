@@ -1,0 +1,13 @@
+﻿import {chromium} from 'playwright-core';
+const browser=await chromium.launch({channel:'msedge',headless:true});const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(90000);
+page.on('pageerror',e=>console.log('ERROR',e.message));await page.goto('http://10.0.0.239');
+await page.locator('#engine-status[data-state=ready]').waitFor();await page.locator('#new-session').evaluate(e=>e.click());
+await page.locator('#file-picker').setInputFiles('docs/qa/plan-mobile.png');await page.locator('#attachments button').waitFor();
+await page.locator('#composer-input').fill('Descreva brevemente a imagem anexada. Use a ferramenta de leitura no caminho indicado.');await page.locator('#composer-send').click();
+await page.waitForTimeout(10000);console.log('images',await page.locator('#messages img').count());console.log('image loaded',await page.locator('#messages img').first().evaluate(e=>e.complete&&e.naturalWidth>0));
+console.log('text',(await page.locator('#messages').innerText()).slice(-1200));await page.screenshot({path:'data/qa-mobile-chat.png'});
+await page.reload();await page.waitForTimeout(5000);console.log('reload images',await page.locator('#messages img').count());
+await page.locator('#sidebar-toggle').click();await page.waitForTimeout(500);await page.screenshot({path:'data/qa-mobile-folders.png'});
+const select=page.locator('.session-item.is-active select');await select.selectOption({label:'Projeto teste de interface'});await page.waitForTimeout(1000);console.log('moved',await page.locator('.project-folder .session-item.is-active').count());
+await page.reload();await page.waitForTimeout(3000);console.log('persisted',await page.locator('.project-folder .session-item').count());
+await browser.close();

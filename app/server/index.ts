@@ -7,7 +7,7 @@ import { exec } from "node:child_process";
 import { networkInterfaces } from "node:os";
 import { loadState, saveState } from "./lib/state.ts";
 import { serveStatic } from "./lib/serve-static.ts";
-import { startMdns } from "./lib/mdns.ts";
+import { startMdns, startLlmnr } from "./lib/mdns.ts";
 import { EngineService } from "./services/engine/engine.ts";
 import { EventBridge } from "./services/engine/bridge.ts";
 import { handleApi } from "./routes/api.ts";
@@ -20,6 +20,7 @@ const state = loadState();
 const port = Number(process.env.VISIUM_PORT) || state.ports.app;
 state.ports.app = port;
 const host = process.env.VISIUM_HOST ?? state.host;
+state.host=host;
 
 /** Endereços IPv4 não-loopback da máquina — pra logar os acessos de rede. */
 function lanUrls(): string[] {
@@ -80,6 +81,7 @@ server.listen(port, host, () => {
   if (host !== "127.0.0.1" && host !== "localhost") {
     for (const u of lanUrls()) console.log(`[visium] rede: ${u}`);
   }
+  startLlmnr(process.env.VISIUM_MDNS_NAME ?? "visium");
   startMdns(process.env.VISIUM_MDNS_NAME ?? "visium");
   const noBrowser = process.argv.includes("--no-browser") || process.env.VISIUM_NO_BROWSER === "1";
   if (!noBrowser) exec(`start "" "http://127.0.0.1:${port}"`);

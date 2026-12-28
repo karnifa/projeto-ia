@@ -11,3 +11,9 @@ node_modules/
 *.log
 Thumbs.db
 .DS_Store
+
+# Instruções locais de agentes do Visium
+workspace/.opencode/opencode.json
+
+# Arquivos enviados nas conversas
+workspace/uploads/

@@ -1,6 +1,6 @@
 // Visium — anunciador mDNS (zero deps): responde no grupo 224.0.0.251:5353
 // com o IPv4 desta máquina para <nome>.local (e para o nome puro). É o que
-// faz "http://visium.local" funcionar em qualquer aparelho da rede sem
+// permite resolver "http://visium.local" em clientes com mDNS sem
 // config — Windows e Apple resolvem .local nativo. Só o protocolo DNS, na
 // mão: question parseado, resposta = header ecoado + questão + RR tipo A.
 import { createSocket } from "node:dgram";
@@ -18,7 +18,7 @@ const CLASS_ANY = 255;
 function lanIpv4(): string | null {
   for (const nets of Object.values(networkInterfaces())) {
     for (const net of nets ?? []) {
-      if (net.family === "IPv4" && !net.internal && net.address) return net.address;
+      if (net.family === "IPv4" && !net.internal && net.address && !net.address.startsWith("169.254.")) return net.address;
     }
   }
   return null;
@@ -40,6 +40,7 @@ function parseQuestion(buf: Buffer): { name: string; end: number } | null {
     labels.push(buf.subarray(i + 1, i + 1 + len).toString("ascii"));
     i += 1 + len;
   }
+  if(i+4>buf.length) return null;
   return { name: labels.join(".").toLowerCase(), end: i };
 }
 
@@ -100,18 +101,20 @@ export function startMdns(name: string, log: (msg: string) => void = (m) => cons
     const q = parseQuestion(msg);
     if (!q || !wanted.has(q.name)) return;
     const qtype = msg.readUInt16BE(q.end);
-    const qclass = msg.readUInt16BE(q.end + 2);
+    const rawClass = msg.readUInt16BE(q.end + 2);
+    const qclass = rawClass & 0x7fff;
     if (qtype !== QTYPE_A && qtype !== QTYPE_ANY) return;
     if (qclass !== CLASS_IN && qclass !== CLASS_ANY) return;
     const ip = lanIpv4(); // reconsulta a cada resposta — IP DHCP pode ter mudado
     if (!ip) return;
     const answer = buildResponse(msg.subarray(12, q.end + 4), ip, msg.subarray(0, 2));
-    // Resposta vai pro GRUPO (multicast), não pro origin: no Windows o 5353 é
-    // compartilhado (reuseAddr — Chrome + svchost + a gente) e unicast pra
-    // 10.0.0.x:5353 cai num socket único à escolha do sistema — às vezes no
-    // Dnscache (resolve), às vezes no Chrome ou no próprio socket (morre de
-    // sede). Multicast entrega a TODO joined. RFC 6762: resposta ao grupo.
-    socket.send(answer, 0, answer.length, PORT, GROUP);
+    // RFC 6762: consultas legacy e QU recebem resposta unicast.
+    if(rinfo.port!==PORT){
+      answer.writeUInt16BE(CLASS_IN, q.end+8);
+      answer.writeUInt32BE(10,q.end+10);
+      socket.send(answer,rinfo.port,rinfo.address);
+    } else if(rawClass & 0x8000) socket.send(answer,rinfo.port,rinfo.address);
+    else {socket.setMulticastInterface(ip);socket.send(answer,PORT,GROUP);}
   });
 
   socket.on("error", (err: Error) => {
@@ -132,6 +135,8 @@ export function startMdns(name: string, log: (msg: string) => void = (m) => cons
     // announcements e respostas têm QR=1 e o handler já descarta.
     const ip = lanIpv4();
     if (ip) {
+      socket.setMulticastInterface(ip);
+      socket.setMulticastTTL(255);
       try {
         socket.addMembership(GROUP, ip);
       } catch {
@@ -168,4 +173,17 @@ export function startMdns(name: string, log: (msg: string) => void = (m) => cons
       }, 60_000),
     ];
   });
+}
+export function startLlmnr(name:string):void {
+ const socket=createSocket({type:"udp4",reuseAddr:true});
+ socket.on("error",e=>console.warn("[visium] llmnr:",e.message));
+ socket.on("message",(msg,remote)=>{
+  if(msg.length<12 || (msg.readUInt16BE(2)&0x8000) || msg.readUInt16BE(4)!==1)return;
+  const q=parseQuestion(msg);if(!q || q.name!==name.toLowerCase() || msg.readUInt16BE(q.end)!==1)return;
+  const ip=lanIpv4();if(!ip)return;
+  const question=msg.subarray(12,q.end+4), answer=buildResponse(question,ip,msg.subarray(0,2));
+  answer.writeUInt16BE(0x8000,2);answer.writeUInt16BE(1,q.end+8);answer.writeUInt32BE(30,q.end+10);
+  socket.send(answer,remote.port,remote.address);
+ });
+ socket.bind(5355,"0.0.0.0",()=>{const ip=lanIpv4();if(ip){try{socket.addMembership("224.0.0.252",ip);}catch(e){console.warn(e);}}});
 }

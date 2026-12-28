@@ -5,6 +5,7 @@ import type { IncomingMessage, ServerResponse } from "node:http";
 import type { AppContext } from "../lib/context.ts";
 import { sendJson, fail, BodyParseError } from "../lib/http.ts";
 import * as sessions from "../controllers/sessions.ts";
+import * as uploads from "../controllers/uploads.ts";
 import * as chat from "../controllers/chat.ts";
 import * as engineData from "../controllers/engine-data.ts";
 import * as providersCtl from "../controllers/providers.ts";
@@ -51,6 +52,10 @@ async function events(ctx: AppContext, req: IncomingMessage, res: ServerResponse
 }
 
 const routes: Route[] = [
+ {method:"POST",pattern:/^\/api\/uploads$/,handler:uploads.upload},
+ {method:"GET",pattern:/^\/api\/uploads\/([^/]+)$/,handler:uploads.file},
+  {method:"GET",pattern:/^\/api\/folders$/,handler:sessions.folders},
+  {method:"POST",pattern:/^\/api\/folders$/,handler:sessions.folders},
   { method: "GET", pattern: /^\/api\/health$/, handler: health },
   { method: "GET", pattern: /^\/api\/events$/, handler: events },
   // conversas
@@ -77,6 +82,9 @@ const routes: Route[] = [
   { method: "POST", pattern: /^\/api\/mcp-servers\/([^/]+)\/connect$/, handler: engineData.mcpConnect },
   { method: "POST", pattern: /^\/api\/mcp-servers\/([^/]+)\/disconnect$/, handler: engineData.mcpDisconnect },
   { method: "GET", pattern: /^\/api\/agents$/, handler: engineData.agents },
+  { method: "POST", pattern: /^\/api\/agents$/, handler: engineData.saveAgent },
+  { method: "PUT", pattern: /^\/api\/agents\/([^/]+)$/, handler: engineData.saveAgent },
+  { method: "DELETE", pattern: /^\/api\/agents\/([^/]+)$/, handler: engineData.saveAgent },
   // providers
   { method: "GET", pattern: /^\/api\/providers$/, handler: providersCtl.list },
   { method: "POST", pattern: /^\/api\/providers$/, handler: providersCtl.create },

@@ -8,20 +8,25 @@ import { sendJson, readBody, fail } from "../lib/http.ts";
 interface EngineSession {
   id: string;
   title?: string;
+  model?: { id: string; providerID: string };
   parentID?: string | null;
-  time?: { created?: number; updated?: number };
+  time?: { created?: number; updated?: number; busy?: number; idle?: number };
 }
 
 interface SessionSummary {
   id: string;
   title: string;
   updated: number;
+  busy: boolean;
+  model?: EngineSession["model"];
 }
 
 function summarize(s: EngineSession): SessionSummary {
   return {
     id: s.id,
     title: s.title?.trim() || "Sem título",
+    model: s.model,
+    busy: (s.time?.busy ?? 0) > (s.time?.idle ?? 0),
     updated: s.time?.updated ?? s.time?.created ?? 0,
   };
 }
@@ -130,4 +135,23 @@ export async function replyForm(ctx: AppContext, req: IncomingMessage, res: Serv
     answer: body.answer,
   });
   sendJson(res, 200, { ok: true });
+}
+
+export async function folders(ctx: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  if(req.method === "POST") {
+    const b = await readBody<{action: string; id?: string; name?: string; sessionId?: string}>(req);
+    if (!b) return fail(res,400,"Dados obrigatorios");
+    if(b.action === "create" && b.name?.trim()) ctx.state.folders.push({id: crypto.randomUUID(), name:b.name.trim().slice(0,100)});
+    else if(b.action === "move" && b.sessionId && (!b.id || ctx.state.folders.some(f=>f.id===b.id))) {
+      if(b.id) ctx.state.sessionFolders[b.sessionId]=b.id;
+      else delete ctx.state.sessionFolders[b.sessionId];
+    } else if(b.action === "delete") {
+      ctx.state.folders=ctx.state.folders.filter(f=>f.id!==b.id);
+      for(const sid of Object.keys(ctx.state.sessionFolders)) if(ctx.state.sessionFolders[sid]===b.id) delete ctx.state.sessionFolders[sid];
+    } else if(b.action === "rename" && b.name?.trim()) {
+      const f=ctx.state.folders.find(f=>f.id===b.id); if(f) f.name=b.name.trim().slice(0,100);
+    } else return fail(res,400,"Operacao inv?lida");
+    ctx.persist();
+  }
+  sendJson(res,200,{folders:ctx.state.folders,sessionFolders:ctx.state.sessionFolders});
 }

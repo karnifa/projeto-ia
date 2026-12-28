@@ -1,3 +1,4 @@
+import { networkInterfaces } from "node:os";
 // Visium — controller: config do Visium (+ switch auto-aprovar), skins e
 // artefatos. Auto-aprovar = regra de permissão curinga no config do motor
 // (Permission.Ruleset do spike F0: [{action:"*", resource:"*", effect:"allow"}]).
@@ -23,6 +24,7 @@ export async function visiumConfig(ctx: AppContext, _req: IncomingMessage, res: 
       version: "0.1.0",
       ports: ctx.state.ports,
       host: ctx.state.host,
+      lanUrls: Object.values(networkInterfaces()).flat().filter(n=>n && n.family==="IPv4" && !n.internal && !n.address.startsWith("169.254.")).map(n=>`http://${n!.address}:${ctx.state.ports.app}`),
       activeSkin: ctx.state.activeSkin,
       lastSessionId: ctx.state.lastSessionId,
       autoApprove: perms.some(isCatchAll),

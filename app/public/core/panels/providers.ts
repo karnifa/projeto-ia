@@ -23,6 +23,7 @@ export type Toast = (msg: string) => void;
 async function repollProviders(body: HTMLElement, toast: Toast, tries = 5): Promise<void> {
   for (let i = 0; i < tries; i++) {
     await new Promise((r) => setTimeout(r, 8000));
+    if (!body.isConnected) return;
     const form = body.querySelector(".provider-form");
     const dirty = form
       ? [...form.querySelectorAll("input")].some((inp) => (inp as HTMLInputElement).value.trim() !== "")
@@ -56,7 +57,7 @@ export async function renderProvidersPanel(body: HTMLElement, toast: Toast, quie
     <div class="form-row"><label class="form-label" for="pf-name">Nome</label>
       <input id="pf-name" type="text" placeholder="Meu LM Studio"></div>
     <div class="form-row"><label class="form-label" for="pf-url">URL do provider</label>
-      <input id="pf-url" type="text" placeholder="http://127.0.0.1:1234/v1" required></div>
+      <input id="pf-url" type="url" pattern="https?://.+" placeholder="http://127.0.0.1:1234/v1" required></div>
     <div class="form-row"><label class="form-label" for="pf-key">Chave (opcional)</label>
       <input id="pf-key" type="password" placeholder="sk-…" autocomplete="off"></div>
     <div class="form-row"><label class="form-label" for="pf-models">Modelos manuais (opcional, vírgula)</label>
