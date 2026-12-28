@@ -82,13 +82,16 @@ function buildAnnouncement(name: string, ip: string): Buffer {
 
 /**
  * Sobe o responder: bind 5353 (share com o mDNS do Windows via reuseAddr),
-// entra no grupo na interface do LAN, anuncia 2x e responde consultas.
- * Falha aqui é logada — o app segue sem mDNS.
+ * entra no grupo na interface do LAN, anuncia e responde consultas.
+ * Self-heal: re-join IGMP a cada 30s + re-anuncia a cada 60s (membership pode
+ * morrer em silêncio) e socket que erra reboota em 30s. Falha é logada — o
+ * app segue sem mDNS.
  */
 export function startMdns(name: string, log: (msg: string) => void = (m) => console.log(m)): void {
   const full = `${name.toLowerCase()}.local`;
   const wanted = new Set([full, name.toLowerCase()]); // nome puro também (alguns resolvem)
   const socket = createSocket({ type: "udp4", reuseAddr: true });
+  let timers: ReturnType<typeof setInterval>[] = [];
 
   socket.on("message", (msg: Buffer, rinfo) => {
     if (msg.length < 12) return;
@@ -103,29 +106,63 @@ export function startMdns(name: string, log: (msg: string) => void = (m) => cons
     const ip = lanIpv4(); // reconsulta a cada resposta — IP DHCP pode ter mudado
     if (!ip) return;
     const answer = buildResponse(msg.subarray(12, q.end + 4), ip, msg.subarray(0, 2));
-    socket.send(answer, 0, answer.length, PORT, rinfo.address);
+    // Resposta vai pro GRUPO (multicast), não pro origin: no Windows o 5353 é
+    // compartilhado (reuseAddr — Chrome + svchost + a gente) e unicast pra
+    // 10.0.0.x:5353 cai num socket único à escolha do sistema — às vezes no
+    // Dnscache (resolve), às vezes no Chrome ou no próprio socket (morre de
+    // sede). Multicast entrega a TODO joined. RFC 6762: resposta ao grupo.
+    socket.send(answer, 0, answer.length, PORT, GROUP);
   });
 
   socket.on("error", (err: Error) => {
-    log(`[visium] mdns: ${err.message} — seguindo sem`);
-    socket.close();
+    log(`[visium] mdns: ${err.message} — reboot em 30s`);
+    for (const t of timers) clearInterval(t);
+    try {
+      socket.close();
+    } catch {
+      // já fechado
+    }
+    setTimeout(() => startMdns(name, log), 30_000).unref();
   });
 
   socket.bind(PORT, "0.0.0.0", () => {
+    socket.setMulticastLoopback(false); // não ecoar os próprios announcements
     const ip = lanIpv4();
     if (ip) {
       try {
         socket.addMembership(GROUP, ip);
       } catch {
-        // sem membership ninguém pergunta — respostas unicast ainda valeriam
+        // o re-join periódico tenta de novo
       }
-    }
-    socket.setMulticastLoopback(false); // não ecoar os próprios announcements
-    if (ip) {
       const announcement = buildAnnouncement(full, ip);
       socket.send(announcement, 0, announcement.length, PORT, GROUP);
-      setTimeout(() => socket.send(announcement, 0, announcement.length, PORT, GROUP), 1000).unref();
+      log(`[visium] mdns: ${full} -> ${ip} (grupo ${GROUP}:${PORT})`);
     }
-    log(`[visium] mdns: ${full} -> ${ip ?? "?"} (grupo ${GROUP}:${PORT})`);
+    // Self-heal: a membership do grupo pode ser perdida em silêncio pelo
+    // adaptador/driver (o socket fica bound e surdo — capturado na primeira
+    // noite), e os caches dos resolvers não podem envelhecer (TTL 120s).
+    // Re-join IGMP a cada 30s + re-anuncia a cada 60s; IP reconsultado a
+    // cada tick (DHCP).
+    timers = [
+      setInterval(() => {
+        const cur = lanIpv4();
+        if (!cur) return;
+        try {
+          socket.addMembership(GROUP, cur);
+        } catch {
+          // próximo tick
+        }
+      }, 30_000),
+      setInterval(() => {
+        const cur = lanIpv4();
+        if (!cur) return;
+        const a = buildAnnouncement(full, cur);
+        try {
+          socket.send(a, 0, a.length, PORT, GROUP);
+        } catch {
+          // próximo tick
+        }
+      }, 60_000),
+    ];
   });
 }

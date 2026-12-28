@@ -16,10 +16,16 @@ Todas as mudanças relevantes do Visium. Formato inspirado em
   `os.networkInterfaces()`).
 - **mDNS embutido** (`lib/mdns.ts`, zero deps — DNS/UDP na mão): responde
   `visium.local` (e o nome puro) no grupo 224.0.0.251:5353 com o IPv4 da
-  máquina, reconsultando a cada resposta (IP DHCP à prova), com
-  announcements no boot e share do 5353 via `reuseAddr`. `VISIUM_MDNS_NAME`
-  renomeia. Com o PC renomeado pra `visium`, o Windows resolve o nome puro
-  (LLMNR/NetBIOS) e todos os aparelhos resolvem `.local` nativo.
+  máquina, reconsultando a cada resposta (IP DHCP à prova). Resposta vai ao
+  **grupo**, não ao origin: no Windows o 5353 é compartilhado (`reuseAddr` —
+  Chrome + svchost + a gente) e unicast pra `:5353` vira corrida entre os
+  donos da porta. Announcements no boot e **Self-heal**:
+  re-join IGMP a cada 30s + re-anuncia a cada 60s — a membership do grupo
+  pode ser perdida em silêncio pelo adaptador/driver (capturado na primeira
+  noite: socket bound e surdo, o celular parou do nada), e socket que erra
+  reboota em 30s. `VISIUM_MDNS_NAME` renomeia. Com o PC renomeado pra
+  `visium`, o Windows resolve o nome puro (LLMNR/NetBIOS) e todos os
+  aparelhos resolvem `.local` nativo.
 - Frontend já usava URLs relativas em tudo (`fetch`, SSE) — zero mudança no
   browser. O motor OpenCode continua em loopback (falado só com o app).
 - `GET /api/config` passa a expor `host`.
