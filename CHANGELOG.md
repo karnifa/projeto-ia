@@ -3,6 +3,27 @@
 Todas as mudanças relevantes do Visium. Formato inspirado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## [0.4.0] — 27/12/2026
+
+### Acesso pela rede: digitar `visium` na URL
+
+- App HTTP escuta em **`0.0.0.0:80`** (antes: `127.0.0.1:4310` fixo) —
+  `http://visium` sem porta. Host configurável (`host` em `data/visium.json`,
+  default `0.0.0.0`; env `VISIUM_HOST` tem prioridade) e listen com mensagem
+  amigável em `EADDRINUSE`. `VISIUM_PORT` (fixado no `Start-Visium.cmd`)
+  vence o estado — o chat persiste a cada mensagem e o botão nunca sobe na
+  porta errada. Boot loga os endereços (`[visium] rede: …`, via
+  `os.networkInterfaces()`).
+- **mDNS embutido** (`lib/mdns.ts`, zero deps — DNS/UDP na mão): responde
+  `visium.local` (e o nome puro) no grupo 224.0.0.251:5353 com o IPv4 da
+  máquina, reconsultando a cada resposta (IP DHCP à prova), com
+  announcements no boot e share do 5353 via `reuseAddr`. `VISIUM_MDNS_NAME`
+  renomeia. Com o PC renomeado pra `visium`, o Windows resolve o nome puro
+  (LLMNR/NetBIOS) e todos os aparelhos resolvem `.local` nativo.
+- Frontend já usava URLs relativas em tudo (`fetch`, SSE) — zero mudança no
+  browser. O motor OpenCode continua em loopback (falado só com o app).
+- `GET /api/config` passa a expor `host`.
+
 ## [0.3.0] — 27/12/2026
 
 ### Observabilidade visível (reclamação do autor: "está faltando um bocado")

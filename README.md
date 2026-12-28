@@ -29,9 +29,30 @@ painéis de controle. O visual inteiro é dirigido por **tokens** — a skin
 Start-Visium.cmd        ← o botão (ou: npm start / npm run dev)
 ```
 
-Abre em `http://127.0.0.1:4310`. Na primeira volta o motor leva **~40–50 s**
+Abre em `http://127.0.0.1` (porta 80). Na primeira volta o motor leva **~40–50 s**
 para materializar providers (o chip "motor: …" no header mostra o estado).
 Ctrl+C no console derruba app + motor juntos.
+
+### Acesso pela rede
+
+O app escuta em `0.0.0.0:80` — na URL de qualquer aparelho da rede:
+
+- **`http://visium`** — Windows resolve o nome puro via LLMNR/NetBIOS depois
+  que o PC se chama `visium` (Configurações > Sistema > Renomear este PC, ou
+  `Rename-Computer -NewName visium -Restart` no PowerShell admin).
+- **`http://visium.local`** — mDNS embutido: o Visium responde no grupo
+  224.0.0.251:5353 com o próprio IP. Zero config (Windows/Apple resolvem
+  `.local` nativo); funciona mesmo antes do rename. `VISIUM_MDNS_NAME` troca
+  o nome.
+- **`http://<ip-do-pc>`** — o boot loga (`[visium] rede: …`). O IP é DHCP e
+  pode mudar — fixe uma reservation no roteador se for caso.
+
+Firewall: `node.exe` precisa de regra de entrada TCP/UDP (as do instalador
+cobrem; no primeiro bind 0.0.0.0 o Windows pode mostrar o alerta — **permita**).
+Local-only de volta: `host: "127.0.0.1"` em `data/visium.json` ou
+`VISIUM_HOST=127.0.0.1`. Porta: o `Start-Visium.cmd` fixa `VISIUM_PORT=80`
+(override do estado — cada mensagem do chat reescreve `data/visium.json`).
+O motor (4311) continua em loopback — só o app fala com ele.
 
 ## Estrutura
 
@@ -64,11 +85,26 @@ visium/
 | `docs/plano-implementacao.md` | fases F0–F10 |
 | `CHANGELOG.md` | o que mudou em cada fase |
 
+## Agentes personalizados
+
+Em **Agentes → Novo agente**, preencha o identificador (por exemplo, `revisor`), a descrição, o modo e as instruções. Clique em **Criar agente**. O motor recarrega a configuração e o painel confirma o cadastro. [Ver formulário](docs/qa/agente-criar.png).
+
+- **Principal** conduz uma conversa. Clique em **Conversar** ou comece uma nova mensagem com `@revisor` e o texto.
+- **Subagente** recebe tarefas delegadas por outro agente.
+- **Principal e subagente** aceita as duas formas de uso.
+
+O identificador fica fixo após criar. Para atualizar as instruções, abra **Editar** e teste em uma nova conversa. **Excluir** pede confirmação e mantém o histórico. Os agentes personalizados são locais deste workspace e ficam em `workspace/.opencode/opencode.json`, fora do Git. Agentes nativos aparecem apenas para consulta. [Edição no celular](docs/qa/agente-editar-mobile.png) · [Resposta após reiniciar](docs/qa/agente-resposta.png).
+
+## Testes de interface
+
+Veja os [12 cenários com capturas e instruções para rodar a suíte](docs/08-cenarios.md). A aplicação usa apenas Node e OpenCode em execução. O Playwright é usado nos testes de navegador.
+
 ## Fluxo rápido
 
 1. **Providers** → cadastre uma URL (`http://127.0.0.1:1234/v1` = LM Studio;
    chave opcional) → **Ativar**.
-2. **Nova conversa** → converse; o modelo sai no seletor do header.
+2. **Novo plano** → descreva sua ideia para o agente Plan. Responda às perguntas na tela e confira as decisões no histórico. [Exemplo e testes](docs/07-planejamento.md).
+   **Nova conversa** → converse; o modelo sai no seletor do header.
    A sessão nasce na primeira mensagem (lazy).
 3. **Agentes** → digite `@` no composer para o autocomplete
    (`@plan …` numa conversa nova = o agente executa a conversa; numa aberta =
@@ -77,7 +113,7 @@ visium/
    iframe sandbox com a skin; páginas inteiras viram **artefatos**
    (`workspace/artifacts/*.html`) abertos em painel.
 5. **Perguntas** → quando o modelo usa a tool `question`, um card com as
-   opções (radio + resposta livre) aparece acima do composer; responda e o
+   opções (escolha única, múltipla ou resposta livre) aparece acima do composer; responda e o
    turno continua.
 6. **Strip no header** (sempre visível) → pedidos, tempo e tokens da
    conversa; durante o turno mostra **tokens ao vivo + tok/s** (rate real,
@@ -86,7 +122,7 @@ visium/
    com footer próprio: `agente · modelo · duração · tok/s · tokens` + skills.
    A tool `question` mostra card com opções **e** o Q&A fica no transcript.
 7. **Skills** → solte `workspace/.opencode/skills/<nome>/SKILL.md` → aparece
-   na lista (toggle = mover/desmover pasta).
+   na lista. Use **Desativar** e **Reativar** para mover a pasta entre skills e skills-disabled.
 8. **Config** → auto-aprovar tudo, trocar skin, ver o motor.
 
 ## Notas
@@ -94,7 +130,7 @@ visium/
 - **Senha do motor**: rotativa, parseada do stdout — nada pra configurar.
 - **Encerrar o Visium**: pelo `Start-Visium.cmd` o Ctrl+C derruba app + motor
   juntos (o motor é filho do app). Headless, mate a árvore da porta:
-  `Get-NetTCPConnection -LocalPort 4310 -State Listen | Select -Expand OwningProcess -Unique | ForEach { taskkill /PID $_ /T /F }`
+  `Get-NetTCPConnection -LocalPort 80 -State Listen | Select -Expand OwningProcess -Unique | ForEach { taskkill /PID $_ /T /F }`
   — e a **regra é: sempre encerrar após tarefas/sessões de teste** (o app
   headless sobe com `Win32_Process Create`, senão morre junto com o shell).
 - **Leaks conhecidos** (aceitos com visibilidade): `Documents/opencode.json`

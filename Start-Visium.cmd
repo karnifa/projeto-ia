@@ -6,6 +6,8 @@ REM  e abre o navegador. Ctrl+C encerra.
 REM ============================================================
 SETLOCAL
 CD /D "%~dp0"
+REM Porta do app — override do estado (data/visium.json).
+SET "VISIUM_PORT=80"
 
 WHERE node >NUL 2>&1
 IF ERRORLEVEL 1 (

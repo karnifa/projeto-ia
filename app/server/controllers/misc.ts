@@ -22,6 +22,7 @@ export async function visiumConfig(ctx: AppContext, _req: IncomingMessage, res: 
     visium: {
       version: "0.1.0",
       ports: ctx.state.ports,
+      host: ctx.state.host,
       activeSkin: ctx.state.activeSkin,
       lastSessionId: ctx.state.lastSessionId,
       autoApprove: perms.some(isCatchAll),
