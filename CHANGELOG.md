@@ -19,7 +19,10 @@ Todas as mudanças relevantes do Visium. Formato inspirado em
   máquina, reconsultando a cada resposta (IP DHCP à prova). Resposta vai ao
   **grupo**, não ao origin: no Windows o 5353 é compartilhado (`reuseAddr` —
   Chrome + svchost + a gente) e unicast pra `:5353` vira corrida entre os
-  donos da porta. Announcements no boot e **Self-heal**:
+  donos da porta. Announcements no boot, **sem `setMulticastLoopback(false)`
+  de propósito** (no Windows o flag mata a recepção do socket — A/B
+  comprovado; o eco próprio é inofensivo, QR=1 cai no descarte do handler)
+  e **Self-heal**:
   re-join IGMP a cada 30s + re-anuncia a cada 60s — a membership do grupo
   pode ser perdida em silêncio pelo adaptador/driver (capturado na primeira
   noite: socket bound e surdo, o celular parou do nada), e socket que erra

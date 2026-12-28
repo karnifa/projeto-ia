@@ -126,7 +126,10 @@ export function startMdns(name: string, log: (msg: string) => void = (m) => cons
   });
 
   socket.bind(PORT, "0.0.0.0", () => {
-    socket.setMulticastLoopback(false); // não ecoar os próprios announcements
+    // Sem setMulticastLoopback(false) de propósito: no Windows esse flag
+    // mata a RECEPÇÃO multicast do socket (A/B comprovado — com a linha,
+    // surdo mesmo com join OK; sem ela, recebe). O eco próprio é inofensivo:
+    // announcements e respostas têm QR=1 e o handler já descarta.
     const ip = lanIpv4();
     if (ip) {
       try {
