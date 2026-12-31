@@ -17,3 +17,7 @@ workspace/.opencode/opencode.json
 
 # Arquivos enviados nas conversas
 workspace/uploads/
+
+# Snapshots do REA (backups pre-atualizacao de skills/config;
+# os blobs ja existem no historico do git)
+*.rea.backup

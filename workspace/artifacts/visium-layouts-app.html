@@ -1,0 +1,180 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinco cascas para o Visium</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--visium-bg, #FAF5FF); color: var(--visium-text, #1E1B4B); font-family: "DM Sans", system-ui, sans-serif; font-size: 16.5px; line-height: 1.62; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 56px 24px 80px; }
+h1, h2 { font-family: var(--visium-font-ui, "Space Grotesk"), system-ui, sans-serif; font-weight: 600; letter-spacing: -0.02em; }
+h1 { font-size: clamp(34px, 6vw, 46px); line-height: 1.08; margin: 0 0 14px; }
+.lede { font-size: 17.5px; color: var(--visium-text-muted, #475569); max-width: 62ch; margin: 0 0 26px; }
+.idx { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; list-style: none; }
+.idx a { color: var(--visium-accent, #7C3AED); text-decoration: none; border-bottom: 1px solid transparent; font-size: 15px; }
+.idx a:hover { border-bottom-color: currentColor; }
+a:focus-visible { outline: 2px solid var(--visium-ring, #7C3AED); outline-offset: 3px; border-radius: 4px; }
+section { margin-top: 64px; }
+section h2 { font-size: 29px; margin: 0 0 4px; }
+.gram { font-size: 14px; color: var(--visium-text-dim, #64748b); margin: 0 0 14px; }
+.pitch { max-width: 68ch; margin: 0 0 14px; }
+.muda { margin: 0 0 18px; padding: 0 0 0 18px; max-width: 68ch; }
+.muda li { margin: 4px 0; }
+.muda li::marker { color: var(--visium-accent, #7C3AED); }
+figure.mk { margin: 0; }
+figcaption { font-size: 13px; color: var(--visium-text-dim, #64748b); margin-top: 8px; }
+figure.mk { margin: 0; }
+figure.mk > div:first-child { position: relative; aspect-ratio: 16/7; border: 1px solid var(--visium-border, #DDD6FE); border-radius: var(--visium-radius-md, 12px); background: var(--visium-card, #FFFFFF); padding: 10px; overflow: hidden; box-shadow: var(--visium-shadow-sm, 0 1px 2px rgba(0,0,0,.05)); }
+.b { background: var(--visium-surface, #ECEEF9); border: 1px solid var(--visium-border, #DDD6FE); border-radius: 7px; font-size: 11px; line-height: 1.25; color: var(--visium-text-muted, #475569); display: flex; align-items: center; justify-content: center; text-align: center; padding: 3px 4px; overflow: hidden; min-height: 0; min-width: 0; transition: border-color .18s ease, background .18s ease; }
+.b:hover { border-color: var(--visium-ring, #7C3AED); }
+.b.hl { border-color: var(--visium-accent, #7C3AED); color: var(--visium-text, #1E1B4B); background: var(--visium-surface, #ECEEF9); box-shadow: var(--visium-glow, 0 0 18px rgb(124 58 237 / .16)); }
+.b.dg { border-color: var(--visium-danger, #DC2626); }
+.b.tx { background-image: repeating-linear-gradient(to bottom, var(--visium-border-strong, var(--visium-border, #DDD6FE)) 0, var(--visium-border-strong, var(--visium-border, #DDD6FE)) 1px, transparent 1px, transparent 9px); background-size: 72% 62%; background-position: 50% 62%; background-repeat: no-repeat; align-items: flex-start; justify-content: flex-start; padding: 6px 8px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--visium-accent, #0891B2); flex: none; margin-left: 5px; animation: pul 2.2s ease-in-out infinite; }
+.b.dg .dot { background: var(--visium-danger, #DC2626); }
+@keyframes pul { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } .b { transition: none; } }
+.pz { display: grid; grid-template-columns: 26px 1fr 76px; grid-template-rows: 15px 1fr; grid-template-areas: "band band band" "spine center rail"; gap: 5px; height: 100%; }
+.pz .band { grid-area: band; display: flex; gap: 4px; } .pz .band .b { flex: 1; font-size: 8.5px; }
+.pz .spine { grid-area: spine; display: flex; flex-direction: column; gap: 4px; } .pz .spine .b { flex: 1; font-size: 8px; padding: 1px; }
+.pz .center { grid-area: center; display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+.pz .center .msg { flex: 1; } .pz .center .card { height: 32px; flex: none; } .pz .center .comp { height: 26px; flex: none; }
+.pz .rail { grid-area: rail; display: flex; flex-direction: column; gap: 4px; } .pz .rail .b { flex: 1; font-size: 8.5px; }
+.slot { border-style: dashed; color: var(--visium-text-dim, #64748b); }
+.ro { position: relative; height: 100%; }
+.ro .b { position: absolute; font-size: 9px; }
+.ro .s1 { left: 4%; top: 8%; width: 22%; height: 30%; } .ro .s2 { left: 30%; top: 6%; width: 20%; height: 26%; }
+.ro .s3 { left: 4%; top: 46%; width: 22%; height: 34%; } .ro .s4 { left: 74%; top: 10%; width: 22%; height: 34%; }
+.ro .s5 { left: 74%; top: 52%; width: 22%; height: 32%; }
+.ro .dimb { opacity: .5; }
+.ro .win { left: 30%; top: 36%; width: 40%; height: 56%; z-index: 2; box-shadow: var(--visium-shadow-lg, 0 16px 40px rgba(0,0,0,.35)); background-color: var(--visium-card, #FFFFFF); align-items: flex-start; justify-content: flex-start; padding: 8px; opacity: 1; }
+.qh { display: grid; grid-template-columns: 1fr 1.2fr; gap: 6px; height: 100%; }
+.qh .list, .qh .ctx { display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+.qh .list .b { flex: 1; justify-content: flex-start; padding: 4px 8px; }
+.qh .ctx .msg { flex: 1; } .qh .ctx .pan { flex: 1; }
+.rm { display: grid; grid-template-rows: 32px 1fr; gap: 6px; height: 100%; }
+.rm .fp { display: flex; gap: 5px; } .rm .fp .b { flex: 1; font-size: 9px; }
+.rm .room { display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+.rm .room .tools { height: 22px; flex: none; display: flex; gap: 5px; } .rm .room .tools .b { flex: 1; font-size: 8.5px; }
+.rm .room .msg { flex: 1; }
+@media (max-width: 640px) {
+  figure.mk > div:first-child { aspect-ratio: 16/9; }
+  .pz { grid-template-columns: 20px 1fr 56px; } .b { font-size: 10px; }
+  .pz .band .b, .pz .spine .b, .pz .rail .b { font-size: 7.5px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Cinco cascas para o Visium</h1>
+<p class="lede">Não é onde o chat mora — é onde mora o Visium inteiro: motor, permissões, agentes, skills, artefatos e skins. Cinco cascas, cada uma com uma gramática de organização própria. Wireframes vivos: hover acende, ponto pulsa no que está acontecendo.</p>
+<ul class="idx">
+  <li><a href="#ponte">Ponte de comando</a></li>
+  <li><a href="#sala">Sala de operações</a></li>
+  <li><a href="#fila">Fila como casa</a></li>
+  <li><a href="#salas">Salas por trabalho</a></li>
+  <li><a href="#casca">Casca modular</a></li>
+</ul>
+
+<section id="ponte">
+<h2>Ponte de comando</h2>
+<p class="gram">gramática da casca: faixa de estado + espinha + contexto</p>
+<p class="pitch">O Visium inteiro ganha casca fixa: faixa de estado no topo (motor, modelo, tokens, fila do que pede resposta), espinha de navegação à esquerda — gavetas, não abas que substituem — e rail de contexto à direita (modelo, skills em uso, anexos, rascunho). O centro é a única superfície que muda: conversa, agente ou painel de skills.</p>
+<ul class="muda">
+  <li>o estado do motor vira arquitetura: banda sempre visível, status sem esconderijo</li>
+  <li>navegação é espinha de gavetas: o painel abre ao lado, não substitui a conversa</li>
+  <li>o contexto da sessão vive na rail: modelo, skills, anexos e rascunho sempre à mão</li>
+</ul>
+<figure class="mk">
+  <div class="pz">
+    <div class="band"><div class="b">motor · ok</div><div class="b">qwen4</div><div class="b">tokens</div><div class="b dg">fila · 2 <span class="dot"></span></div></div>
+    <div class="spine"><div class="b hl">conv</div><div class="b">agent</div><div class="b">skill</div><div class="b">mcp</div><div class="b">art</div><div class="b">cfg</div></div>
+    <div class="center"><div class="b msg tx">streaming <span class="dot"></span></div><div class="b card">cartão rich</div><div class="b comp">mensagem…</div></div>
+    <div class="rail"><div class="b">modelo</div><div class="b">skills</div><div class="b">anexos</div><div class="b">rascunho</div></div>
+  </div>
+  <figcaption>a banda é a única faixa que nunca sai; a espinha abre gavetas, não abas</figcaption>
+</figure>
+</section>
+
+<section id="sala">
+<h2>Sala de operações</h2>
+<p class="gram">gramática da casca: sala 2D — estações vivas + janela de foco</p>
+<p class="pitch">Cada domínio do Visium é uma estação na mesma parede: conversas, agentes, skills/MCP, artefatos, motor — todas vivas, com badges e estado. O chat abre como janela de foco sobre a parede, que fica visível atrás. Zoom out mostra a sala inteira; a proximidade é informação: skills ao lado do agente que as usa, artefatos ao lado da conversa que os gerou.</p>
+<ul class="muda">
+  <li>nada troca de view: a sala está sempre atrás da janela de foco</li>
+  <li>adjacência espacial: skill ao agente, artefato à conversa que o gerou</li>
+  <li>zoom é escala de atenção — sala inteira ou estação única</li>
+</ul>
+<figure class="mk">
+  <div class="ro">
+    <div class="b s1 dimb">conversas</div>
+    <div class="b s2 dimb">agentes</div>
+    <div class="b s3 dimb">skills · mcp</div>
+    <div class="b s4 dimb">artefatos</div>
+    <div class="b s5 dimb">motor</div>
+    <div class="b win hl tx">foco · conversa <span class="dot"></span></div>
+  </div>
+  <figcaption>a parede fica atrás do foco, semitransparente; a estação vizinha explica o vizinho</figcaption>
+</figure>
+</section>
+<section id="fila">
+<h2>Fila como casa</h2>
+<p class="gram">gramática da casca: atenção primeiro — fila, contexto, biblioteca</p>
+<p class="pitch">A home do Visium passa a ser o que pede você: fila de permissões, formulários, sessões ocupadas e rascunhos parados, priorizada. Tocar num item abre o contexto ao lado — a conversa ou o painel dono do item — em split. O resto do app vive numa biblioteca de gaveta, a um gesto de distância.</p>
+<ul class="muda">
+  <li>a primeira tela é atenção, não conversa: Visium cumpre o trabalho de surfacing</li>
+  <li>split fila + contexto: responder sem perder o fio do que estava aberto</li>
+  <li>biblioteca de gaveta guarda o app inteiro quando não é urgente</li>
+</ul>
+<figure class="mk">
+  <div class="qh">
+    <div class="list"><div class="b hl dg">permissão · espelho <span class="dot"></span></div><div class="b dg">formulário · layouts</div><div class="b">ocupada · fita</div><div class="b">rascunho · mural</div></div>
+    <div class="ctx"><div class="b msg tx">contexto do item: conversa <span class="dot"></span></div><div class="b pan">painel dono do item</div></div>
+  </div>
+  <figcaption>a fila é a home; cada item abre seu dono ao lado, em split</figcaption>
+</figure>
+</section>
+
+<section id="salas">
+<h2>Salas por trabalho</h2>
+<p class="gram">gramática da casca: planta baixa — uma sala por projeto</p>
+<p class="pitch">Cada pasta do Visium é uma sala com a própria cara: seu chat, seus agentes, suas skills ligadas, seus artefatos, seu skin de teste. A navegação é a planta baixa no topo — tiles das salas — e entrar numa sala adapta a casca ao trabalho dela. O layout deixa de ser global e vira propriedade de cada sala.</p>
+<ul class="muda">
+  <li>navegação é planta: você lembra da sala, não da ordem alfabética das conversas</li>
+  <li>configuração por sala: agentes, skills e skin são propriedades do trabalho</li>
+  <li>a sala lembra onde parou: chat, rascunho e fila próprios</li>
+</ul>
+<figure class="mk">
+  <div class="rm">
+    <div class="fp"><div class="b hl">visium</div><div class="b">teste de interface</div><div class="b">fita</div><div class="b">pessoal</div></div>
+    <div class="room"><div class="tools"><div class="b">chat</div><div class="b">agentes</div><div class="b">skills</div><div class="b">art</div></div><div class="b msg tx">sala · visium — chat da sala <span class="dot"></span></div></div>
+  </div>
+  <figcaption>a planta baixa no topo; a casca abaixo se adapta à sala escolhida</figcaption>
+</figure>
+</section>
+<section id="casca">
+<h2>Casca modular</h2>
+<p class="gram">gramática da casca: chassi — zonas fixas, módulos plugáveis</p>
+<p class="pitch">A casca é um chassi com zonas fixas (faixa, espinha, foco, contexto) e módulos plugáveis: medidor de tokens, VRAM do motor, preview de skin, skills recentes, artefatos recentes. Você monta o cockpit uma vez — num palette de módulos — e ele persiste por breakpoint. O Visium para de impor zonas e passa a oferecer encaixes.</p>
+<ul class="muda">
+  <li>módulos arrastáveis na faixa e na rail: slots tracejados pedem encaixe</li>
+  <li>cockpit salvo por breakpoint: desktop rico, mobile enxuto</li>
+  <li>palette de módulos: adicionar e remover sem mexer no código</li>
+</ul>
+<figure class="mk">
+  <div class="pz">
+    <div class="band"><div class="b">motor</div><div class="b">tokens</div><div class="b slot">+ módulo</div><div class="b dg">fila · 1 <span class="dot"></span></div></div>
+    <div class="spine"><div class="b hl">conv</div><div class="b">agent</div><div class="b">skill</div><div class="b">mcp</div><div class="b">art</div><div class="b">cfg</div></div>
+    <div class="center"><div class="b msg tx">streaming <span class="dot"></span></div><div class="b comp">mensagem…</div></div>
+    <div class="rail"><div class="b">contexto</div><div class="b slot">+ módulos</div><div class="b slot">skins</div></div>
+  </div>
+  <figcaption>tracejado é slot vazio: o cockpit que você monta, salvo por breakpoint</figcaption>
+</figure>
+</section>
+
+<p class="lede" style="margin-top:64px">As cinco cascas cabem na mesma app: todos os wireframes leem os tokens <code>--visium-*</code> do skin ativo, e a espinha da ponte vira a navegação de qualquer uma delas. Ponte é a evolução conservadora; casca modular é a que o Visium de hoje aguenta sem reescrever o shell.</p>
+</div>
+</body>
+</html>

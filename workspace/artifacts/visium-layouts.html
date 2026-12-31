@@ -1,0 +1,183 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Cinco mesas para o Visium</title>
+<style>
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap');
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--visium-bg, #FAF5FF); color: var(--visium-text, #1E1B4B); font-family: "DM Sans", system-ui, sans-serif; font-size: 16.5px; line-height: 1.62; }
+.wrap { max-width: 900px; margin: 0 auto; padding: 56px 24px 80px; }
+h1, h2 { font-family: var(--visium-font-ui, "Space Grotesk"), system-ui, sans-serif; font-weight: 600; letter-spacing: -0.02em; }
+h1 { font-size: clamp(34px, 6vw, 46px); line-height: 1.08; margin: 0 0 14px; }
+.lede { font-size: 17.5px; color: var(--visium-text-muted, #475569); max-width: 62ch; margin: 0 0 26px; }
+.idx { display: flex; flex-wrap: wrap; gap: 8px 18px; margin: 0; padding: 0; list-style: none; }
+.idx a { color: var(--visium-accent, #7C3AED); text-decoration: none; border-bottom: 1px solid transparent; font-size: 15px; }
+.idx a:hover { border-bottom-color: currentColor; }
+a:focus-visible { outline: 2px solid var(--visium-ring, #7C3AED); outline-offset: 3px; border-radius: 4px; }
+section { margin-top: 64px; }
+section h2 { font-size: 29px; margin: 0 0 4px; }
+.gram { font-size: 14px; color: var(--visium-text-dim, #64748b); margin: 0 0 14px; }
+.pitch { max-width: 68ch; margin: 0 0 14px; }
+.muda { margin: 0 0 18px; padding: 0 0 0 18px; max-width: 68ch; }
+.muda li { margin: 4px 0; }
+.muda li::marker { color: var(--visium-accent, #7C3AED); }
+figure.mk { margin: 0; }
+figcaption { font-size: 13px; color: var(--visium-text-dim, #64748b); margin-top: 8px; }
+figure.mk { margin: 0; }
+figure.mk > div:first-child { position: relative; aspect-ratio: 16/7; border: 1px solid var(--visium-border, #DDD6FE); border-radius: var(--visium-radius-md, 12px); background: var(--visium-card, #FFFFFF); padding: 10px; overflow: hidden; box-shadow: var(--visium-shadow-sm, 0 1px 2px rgba(0,0,0,.05)); }
+.b { background: var(--visium-surface, #ECEEF9); border: 1px solid var(--visium-border, #DDD6FE); border-radius: 7px; font-size: 11px; line-height: 1.25; color: var(--visium-text-muted, #475569); display: flex; align-items: center; justify-content: center; text-align: center; padding: 3px 4px; overflow: hidden; min-height: 0; min-width: 0; transition: border-color .18s ease, background .18s ease; }
+.b:hover { border-color: var(--visium-ring, #7C3AED); }
+.b.hl { border-color: var(--visium-accent, #7C3AED); color: var(--visium-text, #1E1B4B); background: var(--visium-surface, #ECEEF9); box-shadow: var(--visium-glow, 0 0 18px rgb(124 58 237 / .16)); }
+.b.dg { border-color: var(--visium-danger, #DC2626); }
+.b.tx { background-image: repeating-linear-gradient(to bottom, var(--visium-border-strong, var(--visium-border, #DDD6FE)) 0, var(--visium-border-strong, var(--visium-border, #DDD6FE)) 1px, transparent 1px, transparent 9px); background-size: 72% 62%; background-position: 50% 62%; background-repeat: no-repeat; align-items: flex-start; justify-content: flex-start; padding: 6px 8px; }
+.dot { width: 6px; height: 6px; border-radius: 50%; background: var(--visium-accent, #0891B2); flex: none; margin-left: 5px; animation: pul 2.2s ease-in-out infinite; }
+.b.dg .dot { background: var(--visium-danger, #DC2626); }
+@keyframes pul { 0%, 100% { opacity: 1; } 50% { opacity: .25; } }
+@media (prefers-reduced-motion: reduce) { .dot { animation: none; } .b { transition: none; } }
+.ga { display: grid; grid-template-columns: 54px 1fr 86px; grid-template-rows: 1fr 30px; grid-template-areas: "rail stage ctx" "rail comp ctx"; gap: 5px; height: 100%; }
+.ga .rail, .ga .stage, .ga .ctx { display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+.ga .rail { grid-area: rail; } .ga .stage { grid-area: stage; } .ga .ctx { grid-area: ctx; } .ga .comp { grid-area: comp; }
+.ga .rail .b { flex: 1; } .ga .stage .strip { height: 13px; flex: none; } .ga .stage .msg { flex: 1; } .ga .stage .card { height: 36px; flex: none; }
+.ga .ctx .b { flex: 1; } .ga .ctx .b.dg { flex: 1.4; }
+.gb { display: grid; grid-template-rows: 13px 1fr 26px; gap: 5px; height: 100%; }
+.gb .tape { position: relative; display: flex; gap: 4px; min-height: 0; }
+.gb .tape .b { flex: 2; } .gb .tape .b:nth-child(2) { flex: 3; } .gb .tape .b:nth-child(4) { flex: 4; } .gb .tape .b:nth-child(6) { flex: 3; }
+.pin { position: absolute; top: -4px; width: 7px; height: 7px; border-radius: 50%; background: var(--visium-accent, #0891B2); }
+.pin.dg { background: var(--visium-danger, #DC2626); }
+.gb .bot { display: flex; gap: 5px; min-height: 0; } .gb .bot .mini { flex: 1; } .gb .bot .comp { width: 110px; flex: none; }
+.gc { position: relative; height: 100%; }
+.gc svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gc svg path { stroke: var(--visium-border-strong, #DDD6FE); stroke-width: 1.1; fill: none; stroke-dasharray: 3 3; }
+.gc .b { position: absolute; }
+.gc .c1 { left: 5%; top: 10%; width: 25%; height: 36%; } .gc .c2 { left: 38%; top: 7%; width: 25%; height: 32%; }
+.gc .op { left: 34%; top: 46%; width: 36%; height: 46%; } .gc .sh { left: 70%; top: 12%; width: 24%; height: 30%; }
+.gc .st { left: 72%; top: 50%; width: 17%; height: 22%; }
+.gd { display: grid; grid-template-columns: 1fr 92px; gap: 6px; height: 100%; }
+.gd .doc, .gd .mar { display: flex; flex-direction: column; gap: 5px; min-height: 0; }
+.gd .h { height: 24px; flex: none; } .gd .p1 { flex: 1; } .gd .cd { height: 38px; flex: none; } .gd .p2 { flex: 1.2; }
+.gd .mar .b { flex: 1; } .gd .mar .b.dg { flex: 1.3; }
+.ge { display: grid; grid-template-columns: 1.5fr 1fr 1fr; grid-template-rows: 1fr 1fr .8fr; grid-template-areas: "chat chat queue" "chat chat engine" "map map skins"; gap: 5px; height: 100%; }
+.ge .chat { grid-area: chat; } .ge .queue { grid-area: queue; } .ge .engine { grid-area: engine; } .ge .map { grid-area: map; } .ge .skins { grid-area: skins; }
+@media (max-width: 640px) {
+  figure.mk > div:first-child { aspect-ratio: 16/9; }
+  .ga { grid-template-columns: 40px 1fr 62px; } .gd { grid-template-columns: 1fr 70px; }
+  .b { font-size: 10px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+<h1>Cinco mesas para o Visium</h1>
+<p class="lede">Hoje o Visium é sidebar + coluna de chat + cartões no fluxo. Cinco propostas para reposicionar isso — cada uma com uma gramática espacial própria. Os wireframes abaixo são vivos: os blocos acendem no hover e o ponto pulsa no que está acontecendo agora.</p>
+<ul class="idx">
+  <li><a href="#voo">Mesa de voo</a></li>
+  <li><a href="#fita">Fita</a></li>
+  <li><a href="#mural">Mural</a></li>
+  <li><a href="#documento">Documento vivo</a></li>
+  <li><a href="#bento">Painel-bento</a></li>
+</ul>
+
+<section id="voo">
+<h2>Mesa de voo</h2>
+<p class="gram">gramática espacial: três colunas — rail, palco, contexto</p>
+<p class="pitch">A conversa volta a ser conversa. O que o motor faz sai do fluxo e vai para o lado: o centro vira o palco do turno — timeline dos passos, mensagem em streaming, cartões — e a rail direita guarda o estado da máquina: modelo, tokens, skills e a fila do que espera você. Permissão e formulário param de interromper a leitura e viram itens da fila, com badge de quantidade.</p>
+<ul class="muda">
+  <li>permissões e forms saem do chat e viram fila na rail de contexto</li>
+  <li>o palco do turno ganha scrubber: rebobine o turno passo a passo</li>
+  <li>a rail esquerda encolhe para a lista de conversas; o chat respira</li>
+</ul>
+<figure class="mk">
+  <div class="ga">
+    <div class="rail"><div class="b hl">conversa ativa</div><div class="b">layouts</div><div class="b">espelho</div><div class="b">pastas</div></div>
+    <div class="stage"><div class="b strip">passos do turno</div><div class="b msg tx">streaming <span class="dot"></span></div><div class="b card">cartão rich</div></div>
+    <div class="ctx"><div class="b">modelo · tokens</div><div class="b dg">fila · 2 <span class="dot"></span></div><div class="b">skills · mcp</div></div>
+    <div class="b comp">mensagem…</div>
+  </div>
+  <figcaption>o ponto pulsa no que está streaming; a fila vermelha é o que pede resposta</figcaption>
+</figure>
+</section>
+
+<section id="fita">
+<h2>Fita</h2>
+<p class="gram">gramática espacial: tempo horizontal</p>
+<p class="pitch">A sessão vira uma fita. Cada turno é um segmento; você arrasta a fita lateralmente como um vídeo, com zoom do overview (segmentos) para o detalhe (mensagens). Artefatos, permissões e skills viram pinos na fita — vermelhos quando pedem resposta. O minimapa embaixo mostra onde você está na sessão inteira.</p>
+<ul class="muda">
+  <li>navegação histórica vira scrub horizontal, não scroll vertical infinito</li>
+  <li>pinos dão consciência periférica do que existe na sessão</li>
+  <li>o composer ancora na borda da fita: gravar acontece no playhead</li>
+</ul>
+<figure class="mk">
+  <div class="gb">
+    <div class="b bar">toolbar</div>
+    <div class="tape"><div class="b tx">t1</div><div class="b tx">t2</div><div class="b hl tx">t3 <span class="dot"></span></div><div class="b tx">t4</div><div class="b tx">t5</div><div class="b tx">t6</div><span class="pin" style="left:20%"></span><span class="pin dg" style="left:54%"></span><span class="pin" style="left:78%"></span></div>
+    <div class="bot"><div class="b mini">minimapa</div><div class="b comp">mensagem…</div></div>
+  </div>
+  <figcaption>pinos: ciano é artefato ou skill, vermelho é permissão esperando</figcaption>
+</figure>
+</section>
+<section id="mural">
+<h2>Mural</h2>
+<p class="gram">gramática espacial: canvas 2D</p>
+<p class="pitch">A sidebar vira mapa. Cada conversa é um cartão no mural; artefatos são folhas presas perto de onde nasceram; permissões, post-its. Conversas relacionadas ficam lado a lado porque você as colocou assim — a posição é memória. Abrir uma conversa desdobra o papel no meio do mural; dois papéis lado a lado comparam.</p>
+<ul class="muda">
+  <li>memória espacial: você lembra "tava no canto direito", não "era a quarta conversa"</li>
+  <li>conexões visíveis entre conversa, artefato e conversa filha</li>
+  <li>split: dois papéis abertos para comparar desdobramentos</li>
+</ul>
+<figure class="mk">
+  <div class="gc">
+    <svg viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden="true"><path d="M30 26 Q34 22 38 21"/><path d="M50 36 Q51 33 52 30"/><path d="M70 55 Q71 56 72 56"/><path d="M82 40 Q81 45 80 50"/></svg>
+    <div class="b c1">conversa · espelho</div>
+    <div class="b c2">conversa · layouts</div>
+    <div class="b hl op">papel aberto <span class="dot"></span></div>
+    <div class="b sh">artefato · html</div>
+    <div class="b st dg">permissão <span class="dot"></span></div>
+  </div>
+  <figcaption>o tracejado é a conexão entre cartões; o papel aberto desdobra no meio do canvas</figcaption>
+</figure>
+</section>
+
+<section id="documento">
+<h2>Documento vivo</h2>
+<p class="gram">gramática espacial: duas colunas — texto e margem</p>
+<p class="pitch">O chat vira um documento que se edita. À esquerda, a prosa limpa: suas mensagens como blocos de leitura, o agente como corpo de texto com cartões embutidos. À direita, a margem do mecânico: raciocínio, tokens, skills e as permissões pendentes como anotações ancoradas — ruído de máquina que você lê sem sujar a conversa, e que salta para o bloco quando toca.</p>
+<ul class="muda">
+  <li>leitura primeiro: a prosa fica limpa, o metadado vai para a margem</li>
+  <li>anotações com âncora: tocar na margem salta para o trecho do bloco</li>
+  <li>o documento exporta como relatório — impressão vira natural</li>
+</ul>
+<figure class="mk">
+  <div class="gd">
+    <div class="doc"><div class="b h">você · 14:02</div><div class="b p1 tx">agente · resposta</div><div class="b cd">cartão rich</div><div class="b p2 tx">você · 14:05</div></div>
+    <div class="mar"><div class="b">raciocínio</div><div class="b">tokens · tps</div><div class="b dg">permissão · 1 <span class="dot"></span></div></div>
+  </div>
+  <figcaption>a margem ancora em cada bloco do documento; a permissão pendente vive nela</figcaption>
+</figure>
+</section>
+<section id="bento">
+<h2>Painel-bento</h2>
+<p class="gram">gramática espacial: grade de tiles</p>
+<p class="pitch">O chat vira um tile entre outros. O bento mantém tudo visível enquanto o agente trabalha: fila de permissões, galeria de artefatos, saúde do motor (tokens, VRAM, tps), mapa das sessões, preview de skin. Nada troca de view — painel é tile, tile se redimensiona e se destaca. O agente é um instrumento do painel, não a sala inteira.</p>
+<ul class="muda">
+  <li>consciência periférica: permissão chega com badge no tile, sem trocar de view</li>
+  <li>tiles redimensionáveis: o chat cresce quando o turno pede, encolhe depois</li>
+  <li>saúde do motor visível de relance — o que hoje vive no status bar</li>
+</ul>
+<figure class="mk">
+  <div class="ge">
+    <div class="b hl chat tx">chat <span class="dot"></span></div>
+    <div class="b queue dg">permissões · 1 <span class="dot"></span></div>
+    <div class="b engine">motor · vram</div>
+    <div class="b map">mapa de sessões</div>
+    <div class="b skins">skins</div>
+  </div>
+  <figcaption>o chat é um tile; os outros mantêm o contexto visível sem trocar de view</figcaption>
+</figure>
+</section>
+
+<p class="lede" style="margin-top:64px">Os cinco cabem um em cima do outro no mesmo skin: todos os mockups leem os tokens <code>--visium-*</code> do skin ativo. Quando uma mesa virar layout de verdade, os wireframes já são o primeiro protótipo.</p>
+</div>
+</body>
+</html>
