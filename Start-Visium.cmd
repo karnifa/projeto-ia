@@ -1,7 +1,7 @@
 @ECHO off
 REM ============================================================
 REM  Visium — o botão.
-REM  Sobe o app (que sobe e gerencia o motor OpenCode dedicado)
+REM  Sobe o app (que gerencia o motor OpenCode e o ditado offline)
 REM  e abre o navegador. Ctrl+C encerra.
 REM ============================================================
 SETLOCAL
@@ -17,6 +17,6 @@ IF ERRORLEVEL 1 (
   EXIT /B 1
 )
 
-ECHO [visium] subindo...
+ECHO [visium] subindo com ditado... Feche este terminal ou use Ctrl+C para encerrar tudo.
 node app\server\index.ts %*
 IF ERRORLEVEL 1 PAUSE

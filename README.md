@@ -22,6 +22,8 @@ painéis de controle. O visual inteiro é dirigido por **tokens** — a skin
 - **OpenCode CLI** instalado (`npm i -g @opencode-ai/opencode` ou equivalente
   — o app chama o `opencode.exe` de `%APPDATA%\npm\node_modules\@opencode\cli\bin`)
 - Windows (testado); a lógica é multiplataforma, o launcher é `.cmd`
+- **Python 3.12** e ambiente `audio/.venv` para ditado offline e proteção de
+  encerramento no Windows. [Instalação e uso do ditado](audio/README.md).
 
 ## Rodar
 
@@ -32,6 +34,11 @@ Start-Visium.cmd        ← o botão (ou: npm start / npm run dev)
 Abre em `http://127.0.0.1` (porta 80). Na primeira volta o motor leva **~40–50 s**
 para materializar providers (o chip "motor: …" no header mostra o estado).
 Ctrl+C no console derruba app + motor juntos.
+
+O **ditado offline** inicia no mesmo terminal. Segure **Ctrl direito** para falar
+e solte para inserir no campo selecionado. Em Configurações → Ditado offline,
+você pode desativar ou tentar novamente. Fechar o terminal ou usar Ctrl+C encerra
+app, motor e ditado juntos. O estado aparece acima do campo de mensagem.
 
 ### Acesso pela rede
 

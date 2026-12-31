@@ -22,6 +22,7 @@ import { renderSkillsPanel } from "./panels/skills.ts";
 import { renderMcpsPanel } from "./panels/mcps.ts";
 import { renderAgentsPanel } from "./panels/agents.ts";
 import { renderConfigPanel } from "./panels/config.ts";
+import { updateAudioStatus, type AudioStatus } from "./audio.ts";
 
 interface SessionSummary {
   id: string;
@@ -596,7 +597,8 @@ let lastEngineState = "";
 
 async function refreshHealth(): Promise<void> {
   try {
-    const r = await apiGet<{ engine: { state: string; managed: boolean } }>("/api/health");
+    const r = await apiGet<{ engine: { state: string; managed: boolean }; audio?: AudioStatus }>("/api/health");
+    updateAudioStatus(r.audio);
     const boot = qs("#boot-status");
     if (boot) boot.textContent = r.engine.state === "ready" ? "motor pronto" : r.engine.state;
     statusChip.textContent = `motor: ${r.engine.state}`;
@@ -610,6 +612,7 @@ async function refreshHealth(): Promise<void> {
     lastEngineState = r.engine.state;
   } catch {
     lastEngineState = "offline";
+    updateAudioStatus();
     const boot = qs("#boot-status");
     if (boot) boot.textContent = "app offline";
     statusChip.textContent = "app offline";
@@ -832,7 +835,7 @@ async function init(): Promise<void> {
   await applySkin();
   refreshHealth();
   renderStrip();
-  window.setInterval(refreshHealth, 3000);
+  window.setInterval(refreshHealth, 1000);
   try {
     const cfg = await apiGet<{ visium: { lastSessionId: string | null } }>("/api/config");
     if (navigation) return;

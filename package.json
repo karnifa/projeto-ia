@@ -5,6 +5,7 @@
   "type": "module",
   "description": "Plano de controle web sobre um OpenCode dedicado — conversas, providers, skills, MCPs e agentes.",
   "scripts": {
+    "test:audio": "node --test tests/audio.test.mjs",
     "test:ui": "node --test tests/interface.test.mjs",
     "test:unit": "node --test tests/markdown.test.mjs",
     "start": "node app/server/index.ts",

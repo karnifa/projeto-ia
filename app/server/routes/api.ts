@@ -34,6 +34,7 @@ async function health(ctx: AppContext, _req: IncomingMessage, res: ServerRespons
     version: VERSION,
     time: new Date().toISOString(),
     skin: ctx.state.activeSkin,
+    audio: ctx.audio.status(),
     engine: {
       managed: st.managed,
       state: st.state,
@@ -92,6 +93,7 @@ const routes: Route[] = [
   // config do Visium
   { method: "GET", pattern: /^\/api\/config$/, handler: misc.visiumConfig },
   { method: "POST", pattern: /^\/api\/config\/auto-approve$/, handler: misc.setAutoApprove },
+  { method: "POST", pattern: /^\/api\/config\/audio$/, handler: misc.setAudio },
   // skins
   { method: "GET", pattern: /^\/api\/skins$/, handler: misc.skins },
   { method: "POST", pattern: /^\/api\/skins\/active$/, handler: misc.setActiveSkin },

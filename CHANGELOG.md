@@ -3,6 +3,15 @@
 Todas as mudanças relevantes do Visium. Formato inspirado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## Não publicado — 31/12/2026
+
+- Ditado offline incorporado em `audio/`, iniciado pelo Visium no mesmo terminal.
+- Ctrl direito mantém captura em português e inserção no campo selecionado.
+- Estado do áudio na conversa e controles de ativação/recuperação em Configurações.
+- Fechar o terminal ou usar Ctrl+C encerra o conjunto; supervisão por Windows Job
+  Object impede processos filhos remanescentes após saída abrupta.
+- Testes de ciclo de vida, console real, microfone e controles de interface.
+
 ## [0.4.0] — 27/12/2026
 
 ### Acesso pela rede: digitar `visium` na URL

@@ -11,6 +11,18 @@ import { listArtifacts, readArtifact } from "../services/artifacts/artifacts.ts"
 
 const AUTO_APPROVE_RULES: PermissionRule[] = [{ action: "*", resource: "*", effect: "allow" }];
 
+export async function setAudio(ctx: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const body = await readBody<{ enabled?: boolean }>(req);
+  if (typeof body?.enabled !== "boolean") {
+    fail(res, 400, "enabled obrigatório (boolean)");
+    return;
+  }
+  ctx.state.audioEnabled = body.enabled;
+  ctx.persist();
+  await ctx.audio.setEnabled(body.enabled);
+  sendJson(res, 200, { ok: true, audio: ctx.audio.status() });
+}
+
 function isCatchAll(r: PermissionRule): boolean {
   return r.action === "*" && r.resource === "*";
 }

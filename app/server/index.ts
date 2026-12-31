@@ -12,6 +12,15 @@ import { EngineService } from "./services/engine/engine.ts";
 import { EventBridge } from "./services/engine/bridge.ts";
 import { handleApi } from "./routes/api.ts";
 import type { AppContext } from "./lib/context.ts";
+import { AudioService } from "./services/audio/audio.ts";
+import { protectProcessTree } from "./services/lifecycle/guard.ts";
+
+try {
+  await protectProcessTree();
+} catch (err) {
+  console.error("[visium] Não foi possível proteger o encerramento conjunto:", err);
+  process.exit(1);
+}
 
 const state = loadState();
 // VISIUM_PORT tem prioridade (o botão .cmd fixa a porta — o estado em
@@ -38,12 +47,14 @@ const engine = new EngineService(state, {
   onDown: () => console.log("[visium] motor parado"),
 });
 const bridge = new EventBridge(engine);
+const audio = new AudioService(state.audioEnabled);
 
 const ctx: AppContext = {
   state,
   persist: () => saveState(state),
   engine,
   bridge,
+  audio,
 };
 
 const server = createServer((req, res) => {
@@ -88,17 +99,23 @@ server.listen(port, host, () => {
   // Motor sobe em paralelo: o HTTP não espera; o chip da UI mostra o ciclo.
   bridge.begin();
   void engine.start();
+  audio.start();
 });
 
 // ---------- shutdown ----------
 
-for (const sig of ["SIGINT", "SIGTERM"] as const) {
+let shuttingDown = false;
+for (const sig of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const) {
   process.on(sig, () => {
+    if (shuttingDown) return;
+    shuttingDown = true;
     console.log(`[visium] ${sig} — desligando...`);
+    // The Windows guardian cleans descendants even if cleanup stalls.
+    setTimeout(() => process.exit(0), 5000).unref();
     bridge.stop();
-    void engine.stop().then(() => {
+    void Promise.allSettled([audio.shutdown(), engine.stop()]).then(() => {
       server.close(() => process.exit(0));
-      setTimeout(() => process.exit(0), 3000).unref();
+      server.closeAllConnections();
     });
   });
 }

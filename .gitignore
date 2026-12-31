@@ -3,6 +3,9 @@ data/
 
 # deps (zero hoje; à prova de futuro)
 node_modules/
+audio/.venv/
+__pycache__/
+audio/*.wav
 
 # QA
 .playwright-mcp/

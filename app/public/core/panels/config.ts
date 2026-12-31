@@ -2,6 +2,7 @@
 // imediata via applySkin) e status do motor dedicado.
 import { apiGet, apiSend } from "../api.ts";
 import { applySkin } from "../cards.ts";
+import { updateAudioStatus, type AudioStatus } from "../audio.ts";
 import type { Toast } from "./providers.ts";
 
 interface SkinInfo {
@@ -13,6 +14,7 @@ interface SkinInfo {
 }
 
 interface Health {
+  audio?: AudioStatus;
   engine: {
     managed: boolean;
     state: string;
@@ -52,6 +54,36 @@ export async function renderConfigPanel(body: HTMLElement, toast: Toast): Promis
   const hint=document.createElement("p");hint.textContent="Conecte o celular ao mesmo Wi-Fi e abra um dos enderecos abaixo. Mantenha o Visium aberto neste computador.";network.append(hint);
   for(const url of ["http://visium.local", "http://visium"]) {const link=document.createElement("a");link.href=url;link.textContent=url;link.style.display="block";network.append(link);}
   body.append(network);
+  const audioCard = document.createElement("div");
+  audioCard.className = "panel-card";
+  audioCard.innerHTML = `
+    <h3>Ditado offline</h3>
+    <p data-audio-status role="status"></p>
+    <p>Segure Ctrl direito para falar e solte para inserir no campo selecionado.
+    Usa o microfone deste PC e funciona também em outros aplicativos.
+    Fechar o terminal do Visium encerra o ditado junto.</p>
+    <label class="switch-row"><input id="audio-enabled" type="checkbox"> Ativar ditado com o Visium</label>
+    <button id="audio-retry" type="button">Tentar novamente</button>
+    <p id="audio-error" class="panel-error"></p>`;
+  body.append(audioCard);
+  updateAudioStatus(health.audio);
+  const audioToggle = audioCard.querySelector<HTMLInputElement>("#audio-enabled")!;
+  const audioRetry = audioCard.querySelector<HTMLButtonElement>("#audio-retry")!;
+  async function setAudio(enabled: boolean): Promise<void> {
+    audioToggle.disabled = audioRetry.disabled = true;
+    try {
+      const result = await apiSend<{ audio: AudioStatus }>("POST", "/api/config/audio", { enabled });
+      audioToggle.checked = result.audio.enabled;
+      updateAudioStatus(result.audio);
+    } catch (err) {
+      audioToggle.checked = !enabled;
+      toast(err instanceof Error ? err.message : String(err));
+    } finally {
+      audioToggle.disabled = audioRetry.disabled = false;
+    }
+  }
+  audioToggle.addEventListener("change", () => void setAudio(audioToggle.checked));
+  audioRetry.addEventListener("click", () => void setAudio(true));
   // ---------- motor ----------
   const eng = health.engine;
   const engCard = document.createElement("div");

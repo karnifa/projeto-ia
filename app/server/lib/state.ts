@@ -6,6 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export interface VisiumState {
+  audioEnabled: boolean;
   ports: { app: number; engine: number };
   /** Interface que o app escuta: "0.0.0.0" (rede local) ou "127.0.0.1" (só local). */
   host: string;
@@ -19,6 +20,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..", "..");
 const STATE_FILE = join(ROOT, "data", "visium.json");
 
 const DEFAULTS: VisiumState = {
+  audioEnabled: true,
   ports: { app: 4310, engine: 4311 },
   host: "0.0.0.0",
   activeSkin: "neon-minimal",
@@ -35,6 +37,7 @@ export function loadState(): VisiumState {
   try {
     const raw = JSON.parse(readFileSync(STATE_FILE, "utf8")) as Partial<VisiumState>;
     return {
+      audioEnabled: raw.audioEnabled ?? true,
       folders: raw.folders ?? [],
       sessionFolders: raw.sessionFolders ?? {},
       ports: { ...DEFAULTS.ports, ...raw.ports },

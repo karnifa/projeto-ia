@@ -28,6 +28,7 @@ test("Visium no navegador " + engine, async t => {
   page.setDefaultTimeout(5000);
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
+  t.after(() => assert.deepEqual(errors, [], "Browser runtime errors"));
   const sessions = [{ id: "a", title: "Oficina", busy: true }, { id: "b", title: "Agenda" }];
   const options = ["Azul", "Verde"].map(value => ({ value, label: value }));
   const fields = [
@@ -38,17 +39,24 @@ test("Visium no navegador " + engine, async t => {
   let forms = [{ id: "q", metadata: { kind: "question" }, fields }];
   const replies = [];
   const routes = {
+    "/folders": { folders: [{ id: "test", name: "Teste" }], sessionFolders: {} },
     "/sessions": { sessions },
     "/agents": { canManage: true, agents: [{ id: "plan", name: "Plan", mode: "primary" }] },
     "/models": { models: [] },
     "/config": { visium: { activeSkin: "neon-minimal", lastSessionId: "a" } },
-    "/health": { engine: { state: "ready" } },
+    "/health": { engine: { state: "ready" }, audio: { enabled: true, state: "ready", lastError: null } },
+    "/skins": { skins: [], active: "neon-minimal" },
     "/sessions/b/messages": { messages: [{ type: "user", text: "Agenda de amanhã" }] },
   };
   await page.route("**/api/**", async route => {
     const request = route.request();
     const path = new URL(request.url()).pathname.slice(4);
     if (path === "/events") return route.fulfill({ status: 204 });
+    if (path === "/config/audio" && request.method() === "POST") {
+      const { enabled } = request.postDataJSON();
+      routes["/health"].audio = { enabled, state: enabled ? "ready" : "disabled", lastError: null };
+      return route.fulfill({ json: { audio: routes["/health"].audio } });
+    }
     if (path === "/sessions/a/forms") return route.fulfill({ json: { forms } });
     if (path === "/sessions/a/forms/q/reply") {
       replies.push(request.postDataJSON().answer);
@@ -78,6 +86,17 @@ test("Visium no navegador " + engine, async t => {
   const composer = find("#composer-input");
   const submit = find(".form-actions button");
   await page.goto("http://127.0.0.1:" + server.address().port);
+
+  await t.test("Estado e controles de ditado", async () => {
+    await page.getByText("Ditado: pronto · Ctrl direito", { exact: true }).waitFor();
+    await click("[data-view=config]");
+    await find("#audio-enabled").uncheck();
+    await page.getByText("Ditado: desativado", { exact: true }).last().waitFor();
+    await find("#audio-retry").click();
+    await page.getByText("Ditado: pronto · Ctrl direito", { exact: true }).last().waitFor();
+    assert.equal(await find("#audio-enabled").isChecked(), true);
+    await click("[data-view=chat]");
+  });
 
   await t.test("Validação, campo fechado e exclusividade entre texto e opção", async () => {
     await submit.click();
@@ -137,7 +156,8 @@ test("Visium no navegador " + engine, async t => {
     await click("#new-session");
     assert.equal(await composer.inputValue(), "@plan ");
     page.once("dialog", dialog => dialog.dismiss());
-    await find(".session-del").first().click();
+    await find(".session-folder").first().click();
+    await page.getByRole("menuitem", { name: "Apagar conversa" }).click();
     assert.equal(await find(".session-title").count(), 2);
     assert.deepEqual(errors, []);
   });
