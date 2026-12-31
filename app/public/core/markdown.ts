@@ -118,8 +118,23 @@ export function renderMarkdown(src: string): string {
   }
 
   function inline(s: string): string {
+    // Code spans viram placeholders antes das demais transformações: o que
+    // está escrito entre `crases` é exemplo, não markup. Sem isso, img/link/
+    // bold/italic vazavam para dentro do <code> (bug real: `![nome](/api/uploads/…)`
+    // virava <img> quebrada no chat).
+    const codes: string[] = [];
     let r = esc(s);
-    r = r.replace(/`([^`]+)`/g, (_m, c: string) => `<code class="md-code">${c}</code>`);
+    // Crase dupla primeiro (conteúdo pode ter crase simples dentro; CommonMark
+    // tira um espaço de cada ponta se não for tudo espaço), depois a simples.
+    r = r.replace(/``([\s\S]+?)``/g, (_m, c: string) => {
+      const body = c.length > 1 && c.startsWith(" ") && c.endsWith(" ") && c.trim().length > 0 ? c.slice(1, -1) : c;
+      codes.push(body);
+      return `\u0000C${codes.length - 1}\u0000`;
+    });
+    r = r.replace(/`([^`]+)`/g, (_m, c: string) => {
+      codes.push(c);
+      return `\u0000C${codes.length - 1}\u0000`;
+    });
     r = r.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     r = r.replace(/(^|[^*])\*([^*\n]+)\*/g, (_m, pre: string, c: string) => `${pre}<em>${c}</em>`);
     r = r.replace(/!\[([^\]]*)\]\((https?:[^)\s]+|\/api\/uploads\/[^)\s]+)\)/g,
@@ -128,7 +143,7 @@ export function renderMarkdown(src: string): string {
       /\[([^\]]+)\]\((https?:[^)\s]+|\/api\/uploads\/[^)\s]+)\)/g,
       (_m, t: string, u: string) => `<a href="${u}" target="_blank" rel="noopener noreferrer">${t}</a>`,
     );
-    return r;
+    return r.replace(/\u0000C(\d+)\u0000/g, (_m, i: string) => `<code class="md-code">${codes[Number(i)]}</code>`);
   }
 }
 
