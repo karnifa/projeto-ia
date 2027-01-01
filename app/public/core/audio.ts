@@ -20,5 +20,5 @@ export function updateAudioStatus(audio?: AudioStatus): void {
   const toggle = document.querySelector<HTMLInputElement>("#audio-enabled");
   if (toggle && !toggle.disabled && audio) toggle.checked = audio.enabled;
   const error = document.querySelector<HTMLElement>("#audio-error");
-  if (error) error.textContent = audio?.lastError ?? "";
+  if (error) { error.textContent = audio?.lastError ?? ""; error.hidden = !error.textContent; }
 }

@@ -23,6 +23,41 @@ export async function setAudio(ctx: AppContext, req: IncomingMessage, res: Serve
   sendJson(res, 200, { ok: true, audio: ctx.audio.status() });
 }
 
+export async function companionModel(ctx: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const body = await readBody<{ id?: string }>(req);
+  if (!body?.id) { fail(res, 400, "modelo obrigatório"); return; }
+  await ctx.companion.select(body.id as never);
+  ctx.state.companionProfile = body.id;
+  ctx.persist();
+  sendJson(res, 200, { ok: true, companion: ctx.companion.status() });
+}
+
+export async function companionVoice(ctx: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const body = await readBody<{ id?: string }>(req);
+  if (!body?.id) { fail(res, 400, "voz obrigatória"); return; }
+  await ctx.voice.select(body.id);
+  ctx.state.voiceProfile = body.id;
+  ctx.persist();
+  sendJson(res, 200, { ok: true, voice: ctx.voice.status() });
+}
+
+export async function speechMode(ctx: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const body = await readBody<{ mode?: string }>(req);
+  if (body?.mode !== "summary" && body?.mode !== "full") { fail(res, 400, "Modo inválido"); return; }
+  ctx.companion.setMode(body.mode);
+  await ctx.voice.cancel();
+  ctx.state.speechMode = body.mode; ctx.persist();
+  sendJson(res, 200, { ok: true, mode: body.mode });
+}
+
+export async function stopVoice(ctx: AppContext, req: IncomingMessage, res: ServerResponse): Promise<void> {
+  const body = await readBody<{ sessionId?: string }>(req);
+  if (typeof body?.sessionId !== "string" || !body.sessionId) { fail(res, 400, "Sessão obrigatória"); return; }
+  ctx.companion.silence(body.sessionId);
+  await ctx.voice.cancel(body.sessionId);
+  sendJson(res, 200, { ok: true, voice: ctx.voice.status() });
+}
+
 function isCatchAll(r: PermissionRule): boolean {
   return r.action === "*" && r.resource === "*";
 }

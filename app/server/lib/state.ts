@@ -7,6 +7,9 @@ import { fileURLToPath } from "node:url";
 
 export interface VisiumState {
   audioEnabled: boolean;
+  companionProfile: string;
+  voiceProfile: string;
+  speechMode: "summary" | "full";
   ports: { app: number; engine: number };
   /** Interface que o app escuta: "0.0.0.0" (rede local) ou "127.0.0.1" (só local). */
   host: string;
@@ -21,6 +24,9 @@ const STATE_FILE = join(ROOT, "data", "visium.json");
 
 const DEFAULTS: VisiumState = {
   audioEnabled: true,
+  companionProfile: "qwen25-1.5b-q4km",
+  voiceProfile: "kokoro-alex",
+  speechMode: "summary",
   ports: { app: 4310, engine: 4311 },
   host: "0.0.0.0",
   activeSkin: "neon-minimal",
@@ -38,6 +44,9 @@ export function loadState(): VisiumState {
     const raw = JSON.parse(readFileSync(STATE_FILE, "utf8")) as Partial<VisiumState>;
     return {
       audioEnabled: raw.audioEnabled ?? true,
+      companionProfile: raw.companionProfile ?? DEFAULTS.companionProfile,
+      voiceProfile: raw.voiceProfile ?? DEFAULTS.voiceProfile,
+      speechMode: raw.speechMode === "full" ? "full" : "summary",
       folders: raw.folders ?? [],
       sessionFolders: raw.sessionFolders ?? {},
       ports: { ...DEFAULTS.ports, ...raw.ports },

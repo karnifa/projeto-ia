@@ -20,6 +20,7 @@ export class EventBridge {
   private readonly subscribers = new Set<ServerResponse>();
   private running = false;
   private controller: AbortController | null = null;
+  private engineListeners = new Set<(event: BridgeEvent) => void>();
 
   constructor(engine: EngineService) {
     this.engine = engine;
@@ -43,6 +44,13 @@ export class EventBridge {
   subscriberCount(): number {
     return this.subscribers.size;
   }
+
+  subscribeEngine(listener: (event: BridgeEvent) => void): () => void {
+    this.engineListeners.add(listener);
+    return () => this.engineListeners.delete(listener);
+  }
+
+  publishLocal(event: BridgeEvent): void { this.dispatch(event); }
 
   /** handler SSE das abas do navegador (Visium's /api/events). */
   handle(req: IncomingMessage, res: ServerResponse): void {
@@ -115,7 +123,9 @@ export class EventBridge {
         buf = buf.slice(nl + 1);
         if (!line.startsWith("data: ")) continue; // heartbeats (: ...) e linhas vazias
         try {
-          this.dispatch(JSON.parse(line.slice(6)) as BridgeEvent);
+          const evt = JSON.parse(line.slice(6)) as BridgeEvent;
+          for (const listener of this.engineListeners) { try { listener(evt); } catch (err) { console.error("[visium] listener SSE:", err); } }
+          this.dispatch(evt);
         } catch {
           // linha incompleta — ignorada
         }

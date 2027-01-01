@@ -14,6 +14,8 @@ interface SkinInfo {
 }
 
 interface Health {
+  companion?: { mode?: "summary" | "full"; state: string; error: string | null; profile: string; profiles: Array<{ id: string; name: string }> };
+  voice?: { profile: string; state: string; error: string | null; profiles: Array<{ id: string; name: string }> };
   audio?: AudioStatus;
   engine: {
     managed: boolean;
@@ -26,6 +28,50 @@ interface Health {
   };
   skin: string;
   events: { subscribers: number };
+}
+
+interface ServiceStatus { state?: string; error?: string | null; profile?: string; }
+export interface ConfigServiceHealth { companion?: ServiceStatus; voice?: ServiceStatus; }
+
+/** Reuse the app health polling; no panel-specific timer survives navigation. */
+export function updateConfigServiceStatus(health: ConfigServiceHealth): void {
+  for (const [name, service] of [["companion", health.companion], ["voice", health.voice]] as const) {
+    if (!(name in health)) continue;
+    const status = document.querySelector<HTMLElement>(`#config-${name}-status`);
+    const error = document.querySelector<HTMLElement>(`#config-${name}-error`);
+    const select = document.querySelector<HTMLSelectElement>(`#config-${name}-profile`);
+    const labels: Record<string, string> = {
+      ready: name === "voice" ? "Pronta" : "Pronto", starting: "Iniciando…", loading: "Carregando…",
+      stopped: "Em espera", error: "Erro", "missing-files": "Arquivos ausentes", disabled: "Desativado",
+    };
+    if (status) {
+      status.textContent = service ? labels[service.state ?? ""] ?? "Indisponível" : "Sem conexão";
+      status.dataset.state = service?.state ?? "offline";
+    }
+    if (error) { error.textContent = service?.error ?? ""; error.hidden = !error.textContent; }
+    if (select && !select.disabled && service?.profile) select.value = service.profile;
+  }
+}
+
+function serviceHeader(title: string, name: "companion" | "voice"): HTMLElement {
+  const head = document.createElement("div"); head.className = "panel-card-head";
+  const heading = document.createElement("h3"); heading.textContent = title;
+  const status = document.createElement("span"); status.id = `config-${name}-status`; status.className = "config-service-status";
+  status.setAttribute("role", "status");
+  head.append(heading, status);
+  return head;
+}
+
+function serviceError(name: "companion" | "voice"): HTMLElement {
+  const error = document.createElement("p"); error.id = `config-${name}-error`; error.className = "panel-error"; error.hidden = true;
+  return error;
+}
+
+function configField(labelText: string, select: HTMLSelectElement): HTMLElement {
+  const field = document.createElement("div"); field.className = "config-field";
+  const label = document.createElement("label"); label.htmlFor = select.id; label.textContent = labelText;
+  field.append(label, select);
+  return field;
 }
 
 export async function renderConfigPanel(body: HTMLElement, toast: Toast): Promise<void> {
@@ -49,13 +95,13 @@ export async function renderConfigPanel(body: HTMLElement, toast: Toast): Promis
   }
   body.innerHTML = "";
 
-  const network=document.createElement("div");network.className="panel-card";
+  const network=document.createElement("div");network.className="panel-card config-card";
   const title=document.createElement("h3");title.textContent="Acesso pelo celular";network.append(title);
   const hint=document.createElement("p");hint.textContent="Conecte o celular ao mesmo Wi-Fi e abra um dos enderecos abaixo. Mantenha o Visium aberto neste computador.";network.append(hint);
   for(const url of ["http://visium.local", "http://visium"]) {const link=document.createElement("a");link.href=url;link.textContent=url;link.style.display="block";network.append(link);}
   body.append(network);
   const audioCard = document.createElement("div");
-  audioCard.className = "panel-card";
+  audioCard.className = "panel-card config-card";
   audioCard.innerHTML = `
     <h3>Ditado offline</h3>
     <p data-audio-status role="status"></p>
@@ -63,9 +109,63 @@ export async function renderConfigPanel(body: HTMLElement, toast: Toast): Promis
     Usa o microfone deste PC e funciona também em outros aplicativos.
     Fechar o terminal do Visium encerra o ditado junto.</p>
     <label class="switch-row"><input id="audio-enabled" type="checkbox"> Ativar ditado com o Visium</label>
-    <button id="audio-retry" type="button">Tentar novamente</button>
-    <p id="audio-error" class="panel-error"></p>`;
+    <button id="audio-retry" class="panel-btn" type="button">Tentar novamente</button>
+    <p id="audio-error" class="panel-error" hidden></p>`;
   body.append(audioCard);
+  const companionCard = document.createElement("div");
+  companionCard.className = "panel-card config-card";
+  const companionSelect = document.createElement("select"); companionSelect.id = "config-companion-profile"; companionSelect.className = "model-select";
+  for (const profile of health.companion?.profiles ?? []) { const option = document.createElement("option"); option.value = profile.id; option.textContent = profile.name; companionSelect.append(option); }
+  companionSelect.value = health.companion?.profile ?? "";
+  companionSelect.addEventListener("change", async () => {
+    const previous = health.companion?.profile ?? "";
+    companionSelect.disabled = true;
+    try {
+      const r = await apiSend<{ companion: NonNullable<Health["companion"]> }>("POST", "/api/config/companion-model", { id: companionSelect.value });
+      health.companion = r.companion;
+      updateConfigServiceStatus(health);
+      toast("Modelo de acompanhamento alterado");
+    } catch (err) { toast(String(err)); companionSelect.value = previous; }
+    finally { companionSelect.disabled = false; }
+  });
+  companionCard.append(serviceHeader("Agente de acompanhamento", "companion"), configField("Modelo local", companionSelect), serviceError("companion"));
+  body.append(companionCard);
+  const voiceCard = document.createElement("div"); voiceCard.id = "config-voice-card"; voiceCard.className = "panel-card config-card";
+  const voiceSelect = document.createElement("select"); voiceSelect.id = "config-voice-profile"; voiceSelect.className = "model-select";
+  for (const profile of health.voice?.profiles ?? []) { const option = document.createElement("option"); option.value = profile.id; option.textContent = profile.name; voiceSelect.append(option); }
+  voiceSelect.value = health.voice?.profile ?? "kokoro-alex";
+  voiceSelect.addEventListener("change", async () => {
+    const previous = health.voice?.profile ?? "";
+    voiceSelect.disabled = true;
+    try {
+      const r = await apiSend<{ voice: NonNullable<Health["voice"]> }>("POST", "/api/config/companion-voice", { id: voiceSelect.value });
+      health.voice = r.voice;
+      updateConfigServiceStatus(health);
+      toast("Voz alterada");
+    } catch (err) { toast(String(err)); voiceSelect.value = previous; }
+    finally { voiceSelect.disabled = false; }
+  });
+  const modeSelect = document.createElement("select"); modeSelect.id = "speech-mode"; modeSelect.className = "model-select";
+  for (const [value, text] of [["summary", "Resumo"], ["full", "Texto integral"]]) {
+    const option = document.createElement("option"); option.value = value; option.textContent = text; modeSelect.append(option);
+  }
+  let savedMode = health.companion?.mode ?? "summary"; modeSelect.value = savedMode;
+  const modeHint = document.createElement("p"); modeHint.className = "config-hint";
+  modeHint.textContent = "Resumo: ouça as novidades e os resultados importantes. Mensagens curtas, de até 60 palavras e 400 caracteres sem formatação, são lidas na íntegra.";
+  const fullHint = document.createElement("p"); fullHint.className = "config-hint";
+  fullHint.textContent = "Texto integral: ouça todas as mensagens, incluindo código e tabelas. A marcação visual não é lida.";
+  const stopHint = document.createElement("p"); stopHint.className = "config-hint";
+  stopHint.textContent = "Na conversa, Parar fala silencia o restante do turno sem cancelar a tarefa. Uma nova solicitação reativa a voz.";
+  modeSelect.setAttribute("aria-describedby", "config-reading-hint"); modeHint.id = "config-reading-hint";
+  modeSelect.addEventListener("change", async () => {
+    modeSelect.disabled = true;
+    try { await apiSend("POST", "/api/config/speech-mode", { mode: modeSelect.value }); savedMode = modeSelect.value as "summary" | "full"; toast("Preferência de leitura salva"); }
+    catch (err) { modeSelect.value = savedMode; toast(String(err)); }
+    finally { modeSelect.disabled = false; }
+  });
+  voiceCard.append(serviceHeader("Voz do acompanhamento", "voice"), configField("Voz", voiceSelect), serviceError("voice"), configField("O que você quer ouvir?", modeSelect), modeHint, fullHint, stopHint);
+  body.append(voiceCard);
+  updateConfigServiceStatus(health);
   updateAudioStatus(health.audio);
   const audioToggle = audioCard.querySelector<HTMLInputElement>("#audio-enabled")!;
   const audioRetry = audioCard.querySelector<HTMLButtonElement>("#audio-retry")!;
@@ -87,7 +187,7 @@ export async function renderConfigPanel(body: HTMLElement, toast: Toast): Promis
   // ---------- motor ----------
   const eng = health.engine;
   const engCard = document.createElement("div");
-  engCard.className = "panel-card";
+  engCard.className = "panel-card config-card";
   const engHead = document.createElement("div");
   engHead.className = "panel-card-head";
   const engName = document.createElement("span");
@@ -122,7 +222,7 @@ export async function renderConfigPanel(body: HTMLElement, toast: Toast): Promis
 
   // ---------- auto-aprovar ----------
   const aaCard = document.createElement("div");
-  aaCard.className = "panel-card";
+  aaCard.className = "panel-card config-card";
   const aaRow = document.createElement("label");
   aaRow.className = "switch-row";
   const sw = document.createElement("input");
@@ -148,7 +248,7 @@ export async function renderConfigPanel(body: HTMLElement, toast: Toast): Promis
 
   // ---------- skins ----------
   const skinCard = document.createElement("div");
-  skinCard.className = "panel-card";
+  skinCard.className = "panel-card config-card";
   const skinTitle = document.createElement("div");
   skinTitle.className = "panel-card-name";
   skinTitle.textContent = "Skin";

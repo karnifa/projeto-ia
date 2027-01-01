@@ -1,0 +1,26 @@
+[
+  {
+    "name": "qwen25-1.5b-q4km.gguf",
+    "bytes": 1117320736,
+    "sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e",
+    "cached": false
+  },
+  {
+    "name": "qwen3-0.6b-q8.gguf",
+    "bytes": 639446688,
+    "sha256": "9465e63a22add5354d9bb4b99e90117043c7124007664907259bd16d043bb031",
+    "cached": false
+  },
+  {
+    "name": "qwen3-1.7b-q8.gguf",
+    "bytes": 1834426016,
+    "sha256": "061b54daade076b5d3362dac252678d17da8c68f07560be70818cace6590cb1a",
+    "cached": false
+  },
+  {
+    "name": "llama-b13876-bin-win-cpu-x64.zip",
+    "bytes": 27844054,
+    "sha256": "f9ee04668118a060b0241e739dcd237df5a3deb3b9b4a1397f13be7da133c01e",
+    "cached": false
+  }
+]

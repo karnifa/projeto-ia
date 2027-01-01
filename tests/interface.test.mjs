@@ -44,7 +44,7 @@ test("Visium no navegador " + engine, async t => {
     "/agents": { canManage: true, agents: [{ id: "plan", name: "Plan", mode: "primary" }] },
     "/models": { models: [] },
     "/config": { visium: { activeSkin: "neon-minimal", lastSessionId: "a" } },
-    "/health": { engine: { state: "ready" }, audio: { enabled: true, state: "ready", lastError: null } },
+    "/health": { engine: { state: "ready" }, audio: { enabled: true, state: "ready", lastError: null }, companion: { state: "ready", mode: "summary", profiles: [] }, voice: { state: "ready", error: null, profile: "kokoro-alex", active: false, phase: "idle", sessionId: null, profiles: [{ id: "kokoro-alex", name: "Kokoro · Alex" }, { id: "kokoro-dora", name: "Kokoro · Dora" }] } },
     "/skins": { skins: [], active: "neon-minimal" },
     "/sessions/b/messages": { messages: [{ type: "user", text: "Agenda de amanhã" }] },
   };
@@ -52,6 +52,19 @@ test("Visium no navegador " + engine, async t => {
     const request = route.request();
     const path = new URL(request.url()).pathname.slice(4);
     if (path === "/events") return route.fulfill({ status: 204 });
+    if (path === "/config/companion-voice" && request.method() === "POST") {
+      Object.assign(routes["/health"].voice, { profile: request.postDataJSON().id, state: "loading", error: null });
+      return route.fulfill({ json: { ok: true, voice: routes["/health"].voice } });
+    }
+    if (path === "/config/speech-mode" && request.method() === "POST") {
+      routes["/health"].companion.mode = request.postDataJSON().mode;
+      return route.fulfill({ json: { ok: true } });
+    }
+    if (path === "/voice/stop" && request.method() === "POST") {
+      assert.equal(request.postDataJSON().sessionId, "a");
+      routes["/health"].voice = { active: false, phase: "idle", sessionId: null, profiles: [] };
+      return route.fulfill({ json: { ok: true, voice: routes["/health"].voice } });
+    }
     if (path === "/config/audio" && request.method() === "POST") {
       const { enabled } = request.postDataJSON();
       routes["/health"].audio = { enabled, state: enabled ? "ready" : "disabled", lastError: null };
@@ -96,6 +109,62 @@ test("Visium no navegador " + engine, async t => {
     await page.getByText("Ditado: pronto · Ctrl direito", { exact: true }).last().waitFor();
     assert.equal(await find("#audio-enabled").isChecked(), true);
     await click("[data-view=chat]");
+  });
+
+  await t.test("Configuração acompanha carga da voz e não mostra erros vazios", async () => {
+    routes["/health"].voice.state = "loading";
+    await click("[data-view=config]");
+    await page.getByText("Carregando…", { exact: true }).waitFor();
+    assert.equal(await find("#panel-body .panel-error:visible").count(), 0);
+    routes["/health"].voice.state = "ready";
+    await page.getByText("Pronta", { exact: true }).waitFor();
+    await find("#config-voice-profile").selectOption("kokoro-dora");
+    await page.getByText("Carregando…", { exact: true }).waitFor();
+    assert.equal(await find("#config-voice-profile").inputValue(), "kokoro-dora");
+    routes["/health"].voice.state = "error";
+    routes["/health"].voice.error = "Não foi possível carregar a voz de teste.";
+    await find("#config-voice-error").waitFor({ state: "visible" });
+    assert.match(await find("#config-voice-error").textContent(), /voz de teste/);
+    Object.assign(routes["/health"].voice, { state: "ready", error: null });
+    await page.getByText("Pronta", { exact: true }).waitFor();
+    await find("#config-voice-error").waitFor({ state: "hidden" });
+    assert.equal(await find("#panel-body .panel-error:visible").count(), 0);
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    const box = await find("#speech-mode").boundingBox();
+    assert.ok(box.width > 220 && box.x + box.width <= 390);
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await click("[data-view=chat]");
+  });
+
+  await t.test("Preferência de leitura, comentário persistente e botão de parar voz", async () => {
+    await click("[data-view=config]");
+    assert.equal(await find("#speech-mode").inputValue(), "summary");
+    await find("#speech-mode").selectOption("full");
+    await page.getByText("Preferência de leitura salva", { exact: true }).waitFor();
+    await click("[data-view=chat]");
+    await click("[data-view=config]");
+    assert.equal(await find("#speech-mode").inputValue(), "full");
+    await find("#speech-mode").selectOption("summary");
+    await click("[data-view=chat]");
+    routes["/health"].voice = { active: true, phase: "speaking", sessionId: "a", profiles: [] };
+    await page.evaluate(async () => {
+      const ui = await import("/core/voice.ts");
+      ui.showVoiceSession("a");
+      ui.updateCompanionText("a", "Dois testes passaram; falta revisar a tela.");
+    });
+    await find("#voice-stop").waitFor({ state: "visible" });
+    await page.waitForTimeout(1200); // Health polling must preserve the comment.
+    assert.equal(await find("#companion-comment").textContent(), "Dois testes passaram; falta revisar a tela.");
+    assert.equal(await find("#voice-label").textContent(), "Falando…");
+    await page.setViewportSize({ width: 390, height: 844 });
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth), 390);
+    await click("#voice-stop");
+    await find("#voice-activity").waitFor({ state: "hidden" });
+    await page.evaluate(async () => { (await import("/core/voice.ts")).showVoiceSession("b"); });
+    assert.equal(await find("#companion-comment").isHidden(), true);
+    await page.evaluate(async () => { (await import("/core/voice.ts")).showVoiceSession("a"); });
+    await page.setViewportSize({ width: 1280, height: 800 });
   });
 
   await t.test("Validação, campo fechado e exclusividade entre texto e opção", async () => {

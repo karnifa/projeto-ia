@@ -89,6 +89,7 @@ visium/
 | `docs/04-code-review.md` | review frio F10 (0 critical, 4 major, backlog) |
 | `docs/05-relatorio-final.md` | relatório consolidado v0.1.0 |
 | `docs/06-registro.md` | **o registro do autor**: tudo que foi pedido e tudo que foi feito, com commits e evidências |
+| [docs/13-ajustes-leitura-voz.md](docs/13-ajustes-leitura-voz.md) | registro dos ajustes de voz, resumo, textos curtos, configurações e testes |
 | `docs/plano-implementacao.md` | fases F0–F10 |
 | `CHANGELOG.md` | o que mudou em cada fase |
 
@@ -146,3 +147,29 @@ Veja os [12 cenários com capturas e instruções para rodar a suíte](docs/08-c
   skill "global". Details: `docs/02-arquitetura.md` Parte I.
 - **Dados**: sessões/db do motor em `data/opencode/` (XDG isolado);
   estado do app em `data/visium.json`.
+
+
+## Acompanhamento por IA e voz
+
+O Visium inicia um agente local leve em CPU junto com o motor principal. Em Configuracoes, escolha entre Qwen2.5 1.5B, Qwen3 0.6B e Qwen3 1.7B, e selecione uma voz Kokoro ou Qwen3-TTS. Os pesos, o runtime llama.cpp, os ambientes Python da voz e os caches Hugging Face ficam em `models/`, `runtime/` e `audio/voices/` dentro deste projeto. As escolhas ficam em `data/visium.json`. Fechar o terminal do Visium encerra os processos filhos.
+
+Os pacotes locais de voz e seus pesos nao entram no Git. Para reinstalar os tres modelos de acompanhamento e o runtime: `py -3 tools/download_companion.py`. As vozes foram copiadas dos ambientes locais ja instalados nesta maquina.
+
+Em **Configurações → Voz do acompanhamento → O que você quer ouvir?**, escolha
+**Resumo** (padrão: novidades e resultado final resumidos pelo modelo local) ou
+**Texto integral** (todas as mensagens públicas, lidas quando cada bloco termina).
+A leitura remove a marcação visual de Markdown; na opção integral, mantém o
+conteúdo de código e tabelas. O texto original do chat permanece intacto.
+Mesmo no modo Resumo, mensagens completas de até 60 palavras e 400 caracteres
+(medidos após remover a formatação) são lidas na íntegra, sem consultar o modelo
+de resumo e sem repetir a leitura ao encerrar o turno.
+
+Na sessão, **Preparando voz… / Falando…** indica a atividade e o botão
+**Parar fala** interrompe síntese ou reprodução e silencia o restante daquele
+turno, sem cancelar a tarefa. Uma nova solicitação reativa a voz. Se outra
+conversa estiver falando, a indicação identifica essa situação e permite pará-la.
+O áudio é reproduzido no PC que executa o Visium.
+
+Verificação: `npm run test:speech` e `npm run test:ui`. O teste
+`node tests/speech-live.mjs` usa o modelo local e reproduz voz real, verificando
+resumo, interrupção e nova fala; não depende do OpenCode ou do Basalt.

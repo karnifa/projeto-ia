@@ -85,6 +85,14 @@
 
       <!-- VIEW: chat -->
       <section class="view view-chat" id="view-chat" aria-label="Conversa">
+        <div class="companion-bar">
+          <span id="companion-status" class="status-chip">Acompanhamento: iniciando</span>
+          <div id="voice-activity" hidden>
+            <span id="voice-label" role="status" aria-live="polite"></span>
+            <button id="voice-stop" type="button" title="Silenciar este turno sem cancelar a tarefa">Parar fala</button>
+          </div>
+          <p id="companion-comment" hidden></p>
+        </div>
         <div class="messages" id="messages">
           <div class="onboarding" id="onboarding">
             <h2>Bem-vindo ao Visium</h2>

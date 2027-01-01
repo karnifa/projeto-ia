@@ -1241,3 +1241,24 @@ body.is-busy .status-chip { border-color: var(--visium-accent); }
 @media(hover:none){.session-item.is-active .session-folder,.folder-menu{opacity:1}}
 
 @media(max-width:600px){.session-folder{min-width:32px;opacity:1}.folder-menu{opacity:1}.session-item{min-height:44px}}
+
+.companion-bar {flex:none;padding:8px 16px;border-bottom:1px solid var(--visium-border);display:flex;align-items:center;gap:8px 16px;flex-wrap:wrap}
+#voice-activity:not([hidden]) {display:flex;align-items:center;gap:12px;margin-left:auto}
+#voice-label {font-size:var(--visium-text-sm);color:var(--visium-text-muted)}
+#voice-stop {border:1px solid var(--visium-border);border-radius:8px;padding:8px 12px;min-height:40px;color:var(--visium-text);background:var(--visium-surface-2)}
+#voice-stop:focus-visible {outline:2px solid var(--visium-accent)}
+#companion-comment {flex-basis:100%;margin:0;font-size:var(--visium-text-sm);max-height:6em;overflow:auto;overflow-wrap:anywhere}
+
+/* Configuration controls use the card width, independently of the chat header selector. */
+.config-card {gap:var(--visium-space-3);min-width:0}
+.config-card h3, .config-card p {margin:0}
+.config-card p {line-height:1.55;overflow-wrap:anywhere}
+.config-card .panel-card-head {justify-content:space-between}
+.config-card .model-select {width:100%;max-width:100%;min-height:42px;padding:10px 12px}
+.config-field {display:flex;flex-direction:column;gap:8px;min-width:0}
+.config-field label {font-size:var(--visium-text-sm);font-weight:500}
+.config-hint {font-size:var(--visium-text-sm);color:var(--visium-text-muted)}
+.config-service-status {font-size:var(--visium-text-sm);color:var(--visium-text-muted);border:1px solid var(--visium-border);border-radius:var(--visium-radius-pill);padding:3px 10px;white-space:nowrap}
+.config-service-status[data-state="ready"] {color:var(--visium-success,var(--visium-text));border-color:var(--visium-success,var(--visium-border))}
+.config-service-status[data-state="error"], .config-service-status[data-state="missing-files"] {color:var(--visium-danger);border-color:var(--visium-danger)}
+.config-card .panel-error:empty, .config-card .panel-error[hidden] {display:none}

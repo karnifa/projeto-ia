@@ -14,6 +14,8 @@ import { handleApi } from "./routes/api.ts";
 import type { AppContext } from "./lib/context.ts";
 import { AudioService } from "./services/audio/audio.ts";
 import { protectProcessTree } from "./services/lifecycle/guard.ts";
+import { CompanionService } from "./services/companion/companion.ts";
+import { VoiceService } from "./services/companion/voice.ts";
 
 try {
   await protectProcessTree();
@@ -48,6 +50,15 @@ const engine = new EngineService(state, {
 });
 const bridge = new EventBridge(engine);
 const audio = new AudioService(state.audioEnabled);
+const companion = new CompanionService(state.companionProfile, state.speechMode);
+const voice = new VoiceService(state.voiceProfile);
+bridge.subscribeEngine(event => {
+  if (event.type === "session.execution.started") void voice.cancel();
+  if (["session.execution.failed", "session.execution.interrupted"].includes(event.type)) void voice.cancel(String(event.data?.sessionID ?? ""));
+  companion.handle(event);
+});
+voice.subscribe(() => bridge.publishLocal({ type: "voice.status", data: voice.status() }));
+companion.subscribe(update => { voice.speak(update.text, update.sessionId, update.kind, true); bridge.publishLocal({ type: "companion.update", data: update as unknown as Record<string, unknown> }); });
 
 const ctx: AppContext = {
   state,
@@ -55,6 +66,8 @@ const ctx: AppContext = {
   engine,
   bridge,
   audio,
+  companion,
+  voice,
 };
 
 const server = createServer((req, res) => {
@@ -100,6 +113,8 @@ server.listen(port, host, () => {
   bridge.begin();
   void engine.start();
   audio.start();
+  companion.start();
+  voice.start();
 });
 
 // ---------- shutdown ----------
@@ -113,7 +128,7 @@ for (const sig of ["SIGINT", "SIGTERM", "SIGHUP", "SIGBREAK"] as const) {
     // The Windows guardian cleans descendants even if cleanup stalls.
     setTimeout(() => process.exit(0), 5000).unref();
     bridge.stop();
-    void Promise.allSettled([audio.shutdown(), engine.stop()]).then(() => {
+    void Promise.allSettled([audio.shutdown(), companion.stop(), voice.stop(), engine.stop()]).then(() => {
       server.close(() => process.exit(0));
       server.closeAllConnections();
     });

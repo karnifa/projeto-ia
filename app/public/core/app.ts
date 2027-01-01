@@ -1,3 +1,4 @@
+import { showVoiceSession, updateVoiceStatus, updateCompanionState, updateCompanionText, clearCompanionText, type VoiceStatus } from "./voice.ts";
 import { remember, recall, clearDrafts } from "./drafts.ts";
 // Visium — shell do app: sidebar de conversas, composer, seletor de modelo,
 // health, SSE e troca de views. Painéis (providers/skills/mcp/agents/config)
@@ -21,7 +22,7 @@ import { renderProvidersPanel } from "./panels/providers.ts";
 import { renderSkillsPanel } from "./panels/skills.ts";
 import { renderMcpsPanel } from "./panels/mcps.ts";
 import { renderAgentsPanel } from "./panels/agents.ts";
-import { renderConfigPanel } from "./panels/config.ts";
+import { renderConfigPanel, updateConfigServiceStatus, type ConfigServiceHealth } from "./panels/config.ts";
 import { updateAudioStatus, type AudioStatus } from "./audio.ts";
 
 interface SessionSummary {
@@ -233,6 +234,7 @@ async function openSession(id: string, restore = false): Promise<void> {
   if (!restore) showView("chat");
   setPlanning(false);
   state.currentId = id;
+  showVoiceSession(id);
   restoreComposer();
   draftModel = null;
   renderModelSelect();
@@ -252,6 +254,7 @@ function newSession(plan = false): void {
   navigation++;
   setPlanning(plan);
   state.currentId = null;
+  showVoiceSession(null);
   restoreComposer();
   draftModel = null;
   renderModelSelect();
@@ -294,6 +297,7 @@ async function deleteSession(id: string): Promise<void> {
   state.sessions = state.sessions.filter((s) => s.id !== id);
   if (state.currentId === id) {
     state.currentId = null;
+    showVoiceSession(null);
     if (state.sessions.length > 0) {
       const first = state.sessions[0];
       if (first) await openSession(first.id);
@@ -447,6 +451,7 @@ async function sendMessage(): Promise<void> {
       state.sessions = [created.session, ...state.sessions.filter(s => s.id !== sid)];
       if (ticket === navigation) {
         state.currentId = sid;
+        showVoiceSession(sid);
         remember("active", sid);
         remember(source, "");
         remember(draftKey(), input.value);
@@ -597,8 +602,11 @@ let lastEngineState = "";
 
 async function refreshHealth(): Promise<void> {
   try {
-    const r = await apiGet<{ engine: { state: string; managed: boolean }; audio?: AudioStatus }>("/api/health");
+    const r = await apiGet<ConfigServiceHealth & { engine: { state: string; managed: boolean }; audio?: AudioStatus; companion?: { state: string; error?: string | null }; voice?: VoiceStatus }>("/api/health");
     updateAudioStatus(r.audio);
+    updateConfigServiceStatus(r);
+    updateVoiceStatus(r.voice);
+    updateCompanionState(r.companion?.error ?? r.companion?.state ?? "indisponível");
     const boot = qs("#boot-status");
     if (boot) boot.textContent = r.engine.state === "ready" ? "motor pronto" : r.engine.state;
     statusChip.textContent = `motor: ${r.engine.state}`;
@@ -613,6 +621,9 @@ async function refreshHealth(): Promise<void> {
   } catch {
     lastEngineState = "offline";
     updateAudioStatus();
+    updateConfigServiceStatus({ companion: undefined, voice: undefined });
+    updateVoiceStatus();
+    updateCompanionState("offline");
     const boot = qs("#boot-status");
     if (boot) boot.textContent = "app offline";
     statusChip.textContent = "app offline";
@@ -821,7 +832,20 @@ initChatView(messagesEl, permZone, formZone, {
   },
 });
 
-connectEvents((evt) => handleEvent(evt));
+connectEvents((evt) => {
+  if (evt.type === "voice.status") {
+    updateVoiceStatus(evt.data as unknown as VoiceStatus);
+    updateConfigServiceStatus({ voice: evt.data as ConfigServiceHealth["voice"] });
+    return;
+  }
+  if (evt.type === "session.execution.started" && typeof evt.data?.sessionID === "string") clearCompanionText(evt.data.sessionID);
+  if (evt.type === "companion.update") {
+    const d = evt.data ?? {};
+    if (typeof d.sessionId === "string" && typeof d.text === "string") updateCompanionText(d.sessionId, d.text);
+    return;
+  }
+  handleEvent(evt);
+});
 
 async function init(): Promise<void> {
   // @menção: registrado DEPOIS do keydown do composer (ordem dos listeners

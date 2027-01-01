@@ -24,3 +24,9 @@ workspace/uploads/
 # Snapshots do REA (backups pre-atualizacao de skills/config;
 # os blobs ja existem no historico do git)
 *.rea.backup
+
+# Modelos e runtimes locais (reinstalaveis com tools/download_companion.py)
+audio/voices/**/.venv312/
+models/acompanhamento/*.gguf
+models/voz/huggingface/
+runtime/llama/b13876/

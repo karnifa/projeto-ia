@@ -3,6 +3,25 @@
 Todas as mudanças relevantes do Visium. Formato inspirado em
 [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
+## Não publicado — 01/01/2027
+
+- Escolha persistida entre resumo por IA local e leitura integral da resposta.
+- Mensagens curtas (até 60 palavras e 400 caracteres após remover a formatação)
+  são lidas na íntegra mesmo no modo resumo, sem repetir a leitura no fim do turno.
+- Conversão de Markdown para fala e divisão de respostas longas sem descartar o fim.
+- Indicador de preparação/reprodução e botão **Parar fala** na sessão; interrompe
+  a voz e silencia o restante do turno sem cancelar o trabalho do agente.
+- Fila de voz preserva mensagens completas pendentes; comentários atrasados são
+  descartados e o status periódico não apaga o texto de acompanhamento.
+- Configurações de voz com seletores legíveis, status atualizado automaticamente
+  e mensagens de erro exibidas somente quando há erro real.
+- Testes de fala/API, regressões de interface e inspeção visual no Visium real,
+  em desktop e tela de 390 px. Navegador e processos do Visium encerrados ao final.
+- Regra de encerramento após testes registrada em `AGENTS.md`.
+
+Registro detalhado, arquivos envolvidos e evidências:
+[Ajustes de leitura e voz](docs/13-ajustes-leitura-voz.md).
+
 ## Não publicado — 31/12/2026
 
 - Ditado offline incorporado em `audio/`, iniciado pelo Visium no mesmo terminal.
